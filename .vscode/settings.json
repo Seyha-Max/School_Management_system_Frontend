@@ -1,0 +1,15 @@
+{
+  "files.associations": {
+    "*.vue": "vue"
+  },
+  "emmet.includeLanguages": {
+    "vue-html": "html",
+    "vue": "html"
+  },
+  "editor.semanticHighlighting.enabled": true,
+  "volar.takeOverMode": true,
+  "vetur.validation": false,
+  "[vue]": {
+    "editor.defaultFormatter": "johnsoncodehk.volar"
+  }
+}

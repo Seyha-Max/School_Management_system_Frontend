@@ -1,0 +1,7 @@
+{
+  "recommendations": [
+    "johnsoncodehk.volar",
+    "octref.vetur",
+    "esbenp.prettier-vscode"
+  ]
+}
