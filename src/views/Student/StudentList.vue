@@ -5,74 +5,124 @@
         <i class="fas fa-users"></i>
         Students Management
       </h1>
+
       <router-link to="/students/add" class="btn btn-primary">
-        <i class="fas fa-plus me-2"></i>Add Student
+        <i class="fas fa-plus me-2"></i>
+        Add Student
       </router-link>
     </div>
 
-    <div class="card shadow-sm mb-4" style="border: none; border-radius: 8px;">
+    <div class="card shadow-sm mb-4" style="border:none;">
       <div class="card-body">
-        <div class="row mb-3">
-          <div class="col-md-6">
-            <input 
-              v-model="searchQuery" 
-              type="text" 
-              class="form-control" 
-              placeholder="Search by name or email..."
-            >
-          </div>
-          <div class="col-md-6">
-            <select v-model="filterClass" class="form-select">
-              <option value="">All Classes</option>
-              <option v-for="cls in classes" :key="cls.id" :value="cls.name">
-                {{ cls.name }}
-              </option>
-            </select>
-          </div>
-        </div>
+        <input
+          v-model="searchQuery"
+          type="text"
+          class="form-control"
+          placeholder="Search student..."
+        />
       </div>
     </div>
 
     <div class="table-responsive">
+
+      <div v-if="loading" class="alert alert-info">
+        Loading students...
+      </div>
+
+      <div v-if="error" class="alert alert-danger">
+        {{ error }}
+      </div>
+
       <table class="table table-hover">
         <thead>
           <tr>
-            <th>Name</th>
-            <th>Roll No</th>
-            <th>Email</th>
-            <th>Class</th>
+            <th>ID</th>
+            <th>User ID</th>
+            <th>Firstname</th>
+            <th>Lastname</th>
+            <th>Gender</th>
+            <th>DOB</th>
             <th>Phone</th>
-            <th>Status</th>
+            <th>Address</th>
+            <th>Class</th>
+            <th>Section</th>
+            <th>Parent Name</th>
+            <th>Parent Phone</th>
+            <th>Profile</th>
             <th>Actions</th>
           </tr>
         </thead>
+
         <tbody>
+
           <tr v-if="filteredStudents.length === 0">
-            <td colspan="7" class="text-center py-4 text-muted">
-              <i class="fas fa-inbox" style="font-size: 2rem;"></i>
-              <p class="mt-2">No students found</p>
+            <td colspan="14" class="text-center py-4 text-muted">
+              No students found
             </td>
           </tr>
-          <tr v-for="student in filteredStudents" :key="student.id">
-            <td>{{ student.avatar }} {{ student.name }}</td>
-            <td>{{ student.rollNo }}</td>
-            <td>{{ student.email }}</td>
-            <td>{{ student.class }}</td>
+
+          <tr
+            v-for="student in filteredStudents"
+            :key="student.id"
+          >
+            <td>{{ student.id }}</td>
+
+            <td>{{ student.user_id }}</td>
+
+            <td>{{ student.firstname }}</td>
+
+            <td>{{ student.lastname }}</td>
+
+            <td>{{ student.gender }}</td>
+
+            <td>{{ student.dob }}</td>
+
             <td>{{ student.phone }}</td>
+
+            <td>{{ student.address }}</td>
+
             <td>
-              <span :class="['badge', student.status === 'active' ? 'bg-success' : 'bg-danger']">
-                {{ student.status }}
-              </span>
+              {{ student.class?.name ?? student.class_id }}
             </td>
+
             <td>
-              <router-link :to="`/students/edit/${student.id}`" class="btn btn-sm btn-warning me-1">
+              {{ student.section?.name ?? student.section_id }}
+            </td>
+
+            <td>{{ student.parent_name }}</td>
+
+            <td>{{ student.parent_phone }}</td>
+
+            <td>
+              <img
+                v-if="student.profile_image"
+                :src="student.profile_image"
+                width="50"
+                height="50"
+                style="object-fit:cover;border-radius:50%;"
+              />
+
+              <span v-else>No Image</span>
+            </td>
+
+            <td>
+              <router-link
+                :to="`/students/edit/${student.id}`"
+                class="btn btn-sm btn-warning me-1"
+              >
                 <i class="fas fa-edit"></i>
               </router-link>
-              <button class="btn btn-sm btn-danger" @click="deleteStudent(student.id)">
+
+              <button
+                class="btn btn-sm btn-danger"
+                @click="deleteStudent(student.id)"
+              >
                 <i class="fas fa-trash"></i>
               </button>
             </td>
+
           </tr>
+
         </tbody>
       </table>
     </div>
@@ -80,30 +130,77 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
-import { useDataStore } from '../../stores/dataStore.js'
+import { ref, computed, onMounted } from 'vue'
+import axios from 'axios'
 
-const data = useDataStore()
+const students = ref([])
+const loading = ref(false)
+const error = ref('')
 const searchQuery = ref('')
-const filterClass = ref('')
 
-const students = computed(() => data.students.value)
-const classes = computed(() => data.classes.value)
+const fetchStudents = async () => {
+  loading.value = true
+  error.value = ''
+
+  try {
+    const response = await axios.get(
+      'http://127.0.0.1:8000/api/student'
+    )
+
+    students.value =
+      response.data?.data ??
+      response.data
+  } catch (err) {
+    console.error(err)
+    error.value = 'Unable to load students.'
+  } finally {
+    loading.value = false
+  }
+}
 
 const filteredStudents = computed(() => {
+
+  const query =
+    searchQuery.value.toLowerCase()
+
   return students.value.filter(student => {
-    const matchesSearch = student.name.toLowerCase().includes(searchQuery.value.toLowerCase()) ||
-                         student.email.toLowerCase().includes(searchQuery.value.toLowerCase())
-    const matchesClass = !filterClass.value || student.class === filterClass.value
-    return matchesSearch && matchesClass
+
+    const fullname =
+      `${student.firstname} ${student.lastname}`
+
+    return (
+      fullname.toLowerCase().includes(query) ||
+      student.phone?.toLowerCase().includes(query) ||
+      student.parent_name?.toLowerCase().includes(query)
+    )
   })
 })
 
-const deleteStudent = (id) => {
-  if (confirm('Are you sure you want to delete this student?')) {
-    data.deleteStudent(id)
+const deleteStudent = async (id) => {
+
+  if (!confirm('Delete this student?'))
+    return
+
+  try {
+
+    await axios.delete(
+      `http://127.0.0.1:8000/api/student/${id}`
+    )
+
+    students.value =
+      students.value.filter(
+        student => student.id !== id
+      )
+
+  } catch (err) {
+    console.error(err)
+    error.value = 'Unable to delete student.'
   }
 }
+
+onMounted(() => {
+  fetchStudents()
+})
 </script>
 
 <style scoped>
@@ -117,8 +214,6 @@ const deleteStudent = (id) => {
 
 .table {
   background: white;
-  border-radius: 8px;
-  overflow: hidden;
 }
 
 .table thead {
@@ -127,13 +222,6 @@ const deleteStudent = (id) => {
 }
 
 .table tbody tr:hover {
-  background-color: #F8F9FA;
-}
-
-.badge {
-  padding: 0.4rem 0.8rem;
-  border-radius: 20px;
-  font-size: 0.85rem;
-  font-weight: 600;
+  background-color: #f8f9fa;
 }
 </style>

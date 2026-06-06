@@ -3,66 +3,166 @@
     <div class="d-flex justify-content-between align-items-center mb-4">
       <h1 class="page-title">
         <i class="fas fa-building"></i>
-        Classes & Sections
+        Classes Management
       </h1>
-      <router-link to="/classes/add" class="btn btn-primary">
-        <i class="fas fa-plus me-2"></i>Add Class
+
+      <router-link
+        to="/classes/add"
+        class="btn btn-primary"
+      >
+        <i class="fas fa-plus me-2"></i>
+        Add Class
       </router-link>
     </div>
 
     <div class="table-responsive">
+
+      <div
+        v-if="loading"
+        class="alert alert-info"
+      >
+        Loading classes...
+      </div>
+
+      <div
+        v-if="error"
+        class="alert alert-danger"
+      >
+        {{ error }}
+      </div>
+
       <table class="table table-hover">
+
         <thead>
           <tr>
+            <th>ID</th>
             <th>Class Name</th>
-            <th>Section</th>
-            <th>Class Teacher</th>
-            <th>Students</th>
-            <th>Total Strength</th>
-            <th>Status</th>
+            <th>Created At</th>
+            <th>Updated At</th>
             <th>Actions</th>
           </tr>
         </thead>
+
         <tbody>
-          <tr v-for="cls in classes" :key="cls.id">
-            <td><strong>{{ cls.name }}</strong></td>
-            <td>{{ cls.section }}</td>
-            <td>{{ cls.classTeacher }}</td>
-            <td>{{ cls.studentCount }}</td>
-            <td>{{ cls.totalStrength }}</td>
-            <td>
-              <span :class="['badge', cls.status === 'active' ? 'bg-success' : 'bg-danger']">
-                {{ cls.status }}
-              </span>
+
+          <tr
+            v-if="classes.length === 0 && !loading"
+          >
+            <td
+              colspan="5"
+              class="text-center py-4 text-muted"
+            >
+              No classes found
             </td>
+          </tr>
+
+          <tr
+            v-for="cls in classes"
+            :key="cls.id"
+          >
+            <td>{{ cls.id }}</td>
+
             <td>
-              <router-link :to="`/classes/edit/${cls.id}`" class="btn btn-sm btn-warning me-1">
+              <strong>
+                {{ cls.class_name }}
+              </strong>
+            </td>
+
+            <td>
+              {{ cls.created_at }}
+            </td>
+
+            <td>
+              {{ cls.updated_at }}
+            </td>
+
+            <td>
+              <router-link
+                :to="`/classes/edit/${cls.id}`"
+                class="btn btn-sm btn-warning me-1"
+              >
                 <i class="fas fa-edit"></i>
               </router-link>
-              <button class="btn btn-sm btn-danger" @click="deleteClass(cls.id)">
+
+              <button
+                class="btn btn-sm btn-danger"
+                @click="deleteClass(cls.id)"
+              >
                 <i class="fas fa-trash"></i>
               </button>
             </td>
+
           </tr>
+
         </tbody>
+
       </table>
     </div>
   </div>
 </template>
 
 <script setup>
-import { computed } from 'vue'
-import { useDataStore } from '../../stores/dataStore.js'
+import { ref, onMounted } from 'vue'
+import axios from 'axios'
 
-const data = useDataStore()
+const classes = ref([])
+const loading = ref(false)
+const error = ref('')
 
-const classes = computed(() => data.classes.value)
+const fetchClasses = async () => {
 
-const deleteClass = (id) => {
-  if (confirm('Are you sure you want to delete this class?')) {
-    data.deleteClass(id)
+  loading.value = true
+  error.value = ''
+
+  try {
+
+    const response = await axios.get(
+      'http://127.0.0.1:8000/api/class'
+    )
+
+    classes.value =
+      response.data?.data ??
+      response.data
+
+  } catch (err) {
+
+    console.error(err)
+    error.value = 'Unable to load classes.'
+
+  } finally {
+
+    loading.value = false
+
   }
 }
+
+const deleteClass = async (id) => {
+
+  if (!confirm('Delete this class?'))
+    return
+
+  try {
+
+    await axios.delete(
+      `http://127.0.0.1:8000/api/class/${id}`
+    )
+
+    classes.value =
+      classes.value.filter(
+        cls => cls.id !== id
+      )
+
+  } catch (err) {
+
+    console.error(err)
+    error.value = 'Unable to delete class.'
+
+  }
+}
+
+onMounted(() => {
+  fetchClasses()
+})
 </script>
 
 <style scoped>

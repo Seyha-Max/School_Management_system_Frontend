@@ -105,7 +105,7 @@ const fetchTeachers = async () => {
   error.value = ''
 
   try {
-    const response = await axios.get('http://127.0.0.1:8000/api/teachers')
+    const response = await axios.get('http://127.0.0.1:8000/api/teacher')
     const teachersData = response.data?.data ?? response.data
     teachers.value = Array.isArray(teachersData) ? teachersData : (teachersData ? [teachersData] : [])
   } catch (fetchError) {
