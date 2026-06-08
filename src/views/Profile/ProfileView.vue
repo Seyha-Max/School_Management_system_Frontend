@@ -208,12 +208,22 @@
               <div v-if="userRole === 'student'" class="row">
                 <div class="col-md-6 mb-4">
                   <h6 class="mb-3">Fee Information</h6>
-                  <div class="fee-summary">
-                    <p><strong>Total Fees Due:</strong> <span class="text-danger">$1,200</span></p>
-                    <p><strong>Amount Paid:</strong> <span class="text-success">$600</span></p>
-                    <p><strong>Outstanding:</strong> <span class="badge bg-danger">$600</span></p>
+                  <div class="fee-summary" v-if="feeSummary">
+                    <p>
+                      <strong>Total Fees Due:</strong>
+                      <span class="text-danger">${{ feeSummary.total.toLocaleString() }}</span>
+                    </p>
+                    <p>
+                      <strong>Amount Paid:</strong>
+                      <span class="text-success">${{ feeSummary.paid.toLocaleString() }}</span>
+                    </p>
+                    <p>
+                      <strong>Outstanding:</strong>
+                      <span class="badge bg-danger">${{ feeSummary.outstanding.toLocaleString() }}</span>
+                    </p>
                   </div>
-                  <button class="btn btn-primary w-100 mt-3">
+                  <div v-else class="text-muted">No fee records available.</div>
+                  <button class="btn btn-primary w-100 mt-3" v-if="feeSummary && feeSummary.total > 0">
                     <i class="fas fa-credit-card me-2"></i>Pay Online
                   </button>
                 </div>
@@ -237,35 +247,72 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useAuthStore } from '../../stores/authStore.js'
 import { useDataStore } from '../../stores/dataStore.js'
+import { assetUrl } from '../../services/api.js'
 
 const auth = useAuthStore()
 const data = useDataStore()
 
 const userRole = computed(() => auth.currentUser?.role || 'admin')
 
-const userProfile = ref({
-  name: auth.currentUser?.name || 'John Smith',
-  email: auth.currentUser?.email || 'john@school.com',
-  phone: '+1-555-0101',
-  dob: '2008-05-15',
-  gender: 'Male',
-  address: '123 Oak Street, Springfield, IL 62701',
-  fatherName: 'Robert Smith',
-  motherName: 'Mary Smith',
-  emergencyContact: '+1-555-0102',
-  photo: 'https://api.dicebear.com/7.x/avataaars/svg?seed=John',
-  class: 'Class X-A',
-  rollNo: '001',
-  gpa: 3.85,
-  attendance: 94,
-  subject: 'Mathematics',
-  experience: 10,
-  qualification: 'B.Tech, M.Ed',
-  salary: 4500,
-  bankAccount: 'XXXX-XXXX-XXXX-0101'
+const localPhoto = ref(null)
+
+const studentRecord = ref(null)
+const teacherRecord = ref(null)
+const feeSummary = ref(null)
+
+onMounted(async () => {
+  // ensure core data is available
+  await data.fetchCoreData().catch(() => {})
+
+  const current = auth.currentUser
+  if (current) {
+    // try to find matching student/teacher records by user id or email
+    const uid = current.id
+    studentRecord.value = data.students.value.find(
+      (s) => String(s.user_id) === String(uid) || String(s.email) === String(current.email)
+    )
+
+    teacherRecord.value = data.teachers.value.find(
+      (t) => String(t.user_id) === String(uid) || String(t.email) === String(current.email)
+    )
+    // load fees and compute summary for student
+    if (studentRecord.value) {
+      await data.fetchFees().catch(() => {})
+      feeSummary.value = data.getStudentFeeSummary(studentRecord.value.id)
+    }
+  }
+})
+
+const userProfile = computed(() => {
+  const current = auth.currentUser || {}
+  const stu = studentRecord.value || {}
+  const teach = teacherRecord.value || {}
+
+  return {
+    name: current.name || current.email || '',
+    email: current.email || '',
+    phone: stu.phone || teach.phone || current.phone || '',
+    dob: stu.dob || teach.dob || current.dob || '',
+    gender: stu.gender || teach.gender || current.gender || '',
+    address: stu.address || teach.address || current.address || '',
+    fatherName: stu.father_name || stu.fatherName || '',
+    motherName: stu.mother_name || stu.motherName || '',
+    emergencyContact: stu.emergency_contact || current.emergencyContact || '',
+    photo:
+      localPhoto.value || (stu.profile_image ? assetUrl(stu.profile_image) : current.avatar || ''),
+    class: data.className(stu.class_id),
+    rollNo: stu.roll_no || stu.rollNo || '',
+    gpa: stu.gpa || data.getAverageGPA(),
+    attendance: stu.id ? data.attendanceRateForStudent(stu.id) : data.getAverageAttendance(),
+    subject: teach.subject || '',
+    experience: teach.experience || '',
+    qualification: teach.qualification || '',
+    salary: teach.salary || '' ,
+    bankAccount: teach.bankAccount || ''
+  }
 })
 
 const handlePhotoUpload = (event) => {
@@ -273,8 +320,8 @@ const handlePhotoUpload = (event) => {
   if (file) {
     const reader = new FileReader()
     reader.onload = (e) => {
-      userProfile.value.photo = e.target.result
-      alert('Photo updated successfully!')
+      localPhoto.value = e.target.result
+      // Optionally: upload to backend here
     }
     reader.readAsDataURL(file)
   }

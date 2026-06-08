@@ -17,6 +17,9 @@
             </select>
           </div>
         </div>
+        <div class="d-flex justify-content-end">
+          <router-link to="/fees/add" class="btn btn-primary">Create Fee</router-link>
+        </div>
       </div>
     </div>
 
@@ -34,7 +37,7 @@
         </thead>
         <tbody>
           <tr v-for="fee in filteredFees" :key="fee.id">
-            <td>{{ fee.student }}</td>
+            <td>{{ fee._studentName }}</td>
             <td>{{ fee.feeType }}</td>
             <td>₹{{ fee.amount }}</td>
             <td>{{ fee.dueDate }}</td>
@@ -44,7 +47,8 @@
               </span>
             </td>
             <td>
-              <button class="btn btn-sm btn-primary" @click="generateInvoice(fee.id)">Invoice</button>
+              <router-link :to="`/fees/invoice/${fee.id}`" class="btn btn-sm btn-primary me-1">Invoice</router-link>
+              <router-link :to="`/fees/edit/${fee.id}`" class="btn btn-sm btn-warning me-1">Edit</router-link>
               <button class="btn btn-sm btn-success" @click="generateReceipt(fee.id)" v-if="fee.status === 'paid'">Receipt</button>
             </td>
           </tr>
@@ -55,19 +59,32 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useDataStore } from '../../stores/dataStore.js'
 
 const data = useDataStore()
 const searchQuery = ref('')
 const filterStatus = ref('')
 
+onMounted(async () => {
+  await data.fetchFees().catch(() => {})
+  await data.fetchStudents().catch(() => {})
+})
+
 const filteredFees = computed(() => {
-  return data.fees.value.filter(fee => {
-    const matchesSearch = fee.student.toLowerCase().includes(searchQuery.value.toLowerCase())
-    const matchesStatus = !filterStatus.value || fee.status === filterStatus.value
-    return matchesSearch && matchesStatus
-  })
+  return data.fees.value
+    .map((fee) => ({
+      ...fee,
+      _studentName:
+        data.findStudent(fee.student_id)?.name || fee.student || fee.student_name || ''
+    }))
+    .filter((fee) => {
+      const matchesSearch = String(fee._studentName || '')
+        .toLowerCase()
+        .includes(searchQuery.value.toLowerCase())
+      const matchesStatus = !filterStatus.value || fee.status === filterStatus.value
+      return matchesSearch && matchesStatus
+    })
 })
 
 const generateInvoice = (id) => {

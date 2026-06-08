@@ -1,6 +1,6 @@
 <template>
   <div id="app">
-    <Navbar v-if="auth.isLoggedIn.value" />
+    <Navbar v-if="auth.isLoggedIn.value" @toggleSidebar="sidebarOpen = !sidebarOpen" />
     <Sidebar v-if="auth.isLoggedIn.value" :sidebarOpen="sidebarOpen" @toggle="sidebarOpen = !sidebarOpen" />
     <div :class="['main-content', { 'expanded': !auth.isLoggedIn.value || !sidebarOpen }]">
       <router-view />

@@ -53,6 +53,7 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useDataStore } from '../../stores/dataStore.js'
+import { apiErrorMessage } from '../../services/api.js'
 
 const router = useRouter()
 const data = useDataStore()
@@ -64,12 +65,16 @@ const form = ref({
   qualification: '',
   experience: 0,
   status: 'active',
-  avatar: '👨‍🏫'
+  avatar: ''
 })
 
-const addTeacher = () => {
-  data.addTeacher(form.value)
-  router.push('/teachers')
+const addTeacher = async () => {
+  try {
+    await data.addTeacher(form.value)
+    router.push('/teachers')
+  } catch (err) {
+    alert(apiErrorMessage(err, 'Unable to add teacher.'))
+  }
 }
 </script>
 

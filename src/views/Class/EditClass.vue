@@ -21,7 +21,12 @@
           </div>
           <div class="mb-3">
             <label class="form-label">Class Teacher *</label>
-            <input v-model="form.classTeacher" type="text" class="form-control" required>
+            <select v-model="form.teacher_id" class="form-select" required>
+              <option value="">Select Teacher</option>
+              <option v-for="teacher in teachers" :key="teacher.id" :value="teacher.id">
+                {{ teacher.name || teacher.firstname || teacher.email }}
+              </option>
+            </select>
           </div>
           <div class="mb-3">
             <label class="form-label">Total Strength *</label>
@@ -40,7 +45,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useDataStore } from '../../stores/dataStore.js'
 
@@ -51,24 +56,39 @@ const data = useDataStore()
 const form = ref({
   name: '',
   section: '',
-  classTeacher: '',
+  teacher_id: '',
   totalStrength: 40
 })
 
+const teachers = computed(() => data.teachers.value)
+
 const classData = ref(null)
 
-onMounted(() => {
+onMounted(async () => {
   const id = parseInt(route.params.id)
-  classData.value = data.classes.value.find(c => c.id === id)
+
+  if (!data.teachers.value.length) {
+    try {
+      await data.fetchTeachers()
+    } catch (err) {
+      // ignore
+    }
+  }
+
+  classData.value = data.classes.value.find((c) => c.id === id)
   if (classData.value) {
     form.value = { ...classData.value }
   }
 })
 
-const updateClass = () => {
+const updateClass = async () => {
   const id = parseInt(route.params.id)
-  data.updateClass(id, form.value)
-  router.push('/classes')
+  try {
+    await data.updateClass(id, form.value)
+    router.push('/classes')
+  } catch (err) {
+    alert('Unable to update class.')
+  }
 }
 </script>
 

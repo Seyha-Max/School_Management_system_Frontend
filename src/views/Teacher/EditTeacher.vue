@@ -47,6 +47,7 @@
 import { ref, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useDataStore } from '../../stores/dataStore.js'
+import { apiErrorMessage } from '../../services/api.js'
 
 const router = useRouter()
 const route = useRoute()
@@ -62,18 +63,31 @@ const form = ref({
 
 const teacher = ref(null)
 
-onMounted(() => {
+onMounted(async () => {
   const id = parseInt(route.params.id)
+
+  if (!data.teachers.value.length) {
+    try {
+      await data.fetchTeachers()
+    } catch (err) {
+      console.error('Unable to load teachers', err)
+    }
+  }
+
   teacher.value = data.teachers.value.find(t => t.id === id)
   if (teacher.value) {
     form.value = { ...teacher.value }
   }
 })
 
-const updateTeacher = () => {
+const updateTeacher = async () => {
   const id = parseInt(route.params.id)
-  data.updateTeacher(id, form.value)
-  router.push('/teachers')
+  try {
+    await data.updateTeacher(id, form.value)
+    router.push('/teachers')
+  } catch (err) {
+    alert(apiErrorMessage(err, 'Unable to update teacher.'))
+  }
 }
 </script>
 

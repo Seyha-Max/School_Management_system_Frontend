@@ -44,11 +44,16 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+
+import { ref, computed, onMounted } from 'vue'
 import { useDataStore } from '../../stores/dataStore.js'
 
 const data = useDataStore()
 const searchQuery = ref('')
+
+onMounted(async () => {
+  await data.fetchBooks().catch(() => {})
+})
 
 const filteredBooks = computed(() => {
   return data.books.value.filter(book =>

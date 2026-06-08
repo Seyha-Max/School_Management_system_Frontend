@@ -15,7 +15,12 @@
           </div>
           <div class="mb-3">
             <label class="form-label">Teacher</label>
-            <input v-model="form.teacher" type="text" class="form-control">
+            <select v-model="form.teacher_id" class="form-select">
+              <option value="">Select Teacher</option>
+              <option v-for="teacher in teachers" :key="teacher.id" :value="teacher.id">
+                {{ teacher.name || teacher.firstname || teacher.email }}
+              </option>
+            </select>
           </div>
           <div class="d-flex gap-2">
             <button type="submit" class="btn btn-primary">Update Subject</button>
@@ -28,7 +33,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useDataStore } from '../../stores/dataStore.js'
 
@@ -36,18 +41,32 @@ const router = useRouter()
 const route = useRoute()
 const data = useDataStore()
 
-const form = ref({ name: '', code: '', teacher: '' })
+const form = ref({ name: '', code: '', teacher_id: '' })
+const teachers = computed(() => data.teachers.value)
 const subject = ref(null)
 
-onMounted(() => {
+onMounted(async () => {
   const id = parseInt(route.params.id)
-  subject.value = data.subjects.value.find(s => s.id === id)
+
+  if (!data.teachers.value.length) {
+    try {
+      await data.fetchTeachers()
+    } catch (err) {
+      // ignore
+    }
+  }
+
+  subject.value = data.subjects.value.find((s) => s.id === id)
   if (subject.value) form.value = { ...subject.value }
 })
 
-const updateSubject = () => {
-  data.updateSubject(parseInt(route.params.id), form.value)
-  router.push('/subjects')
+const updateSubject = async () => {
+  try {
+    await data.updateSubject(parseInt(route.params.id), form.value)
+    router.push('/subjects')
+  } catch (err) {
+    alert('Unable to update subject.')
+  }
 }
 </script>
 

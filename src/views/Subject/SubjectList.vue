@@ -103,60 +103,41 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
-import axios from 'axios'
+import { ref, computed, onMounted } from 'vue'
+import { useDataStore } from '../../stores/dataStore.js'
+import { apiErrorMessage } from '../../services/api.js'
 
-const subjects = ref([])
+const data = useDataStore()
+
 const loading = ref(false)
 const error = ref('')
 
-const fetchSubjects = async () => {
+const subjects = computed(() => data.subjects.value)
 
+const fetchSubjects = async () => {
   loading.value = true
   error.value = ''
 
   try {
-
-    const response = await axios.get(
-      'http://127.0.0.1:8000/api/subject'
-    )
-
-    subjects.value =
-      response.data?.data ??
-      response.data
-
+    await data.fetchSubjects()
   } catch (err) {
-
     console.error(err)
-    error.value = 'Unable to load subjects.'
-
+    error.value = apiErrorMessage(err, 'Unable to load subjects.')
   } finally {
-
     loading.value = false
-
   }
 }
 
 const deleteSubject = async (id) => {
+  if (!confirm('Delete this subject?')) return
 
-  if (!confirm('Delete this subject?'))
-    return
+  error.value = ''
 
   try {
-
-    await axios.delete(
-      `http://127.0.0.1:8000/api/subject/${id}`
-    )
-
-    subjects.value =
-      subjects.value.filter(
-        subject => subject.id !== id
-      )
-
+    await data.deleteSubject(id)
   } catch (err) {
-
     console.error(err)
-    error.value = 'Unable to delete subject.'
+    error.value = apiErrorMessage(err, 'Unable to delete subject.')
   }
 }
 

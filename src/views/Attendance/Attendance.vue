@@ -9,9 +9,9 @@
           <div class="row mb-3">
             <div class="col-md-6">
               <label class="form-label">Class *</label>
-              <select v-model="selectedClass" class="form-select" required @change="filterStudents">
+                <select v-model="selectedClass" class="form-select" required @change="filterStudents">
                 <option value="">Select Class</option>
-                <option v-for="cls in classes" :key="cls.id" :value="cls.name">{{ cls.name }}</option>
+                <option v-for="cls in classes" :key="cls.id" :value="cls.id">{{ cls.class_name || cls.name }}</option>
               </select>
             </div>
             <div class="col-md-6">
@@ -31,7 +31,8 @@
                   @change="togglePresent(student.id)"
                 >
                 <label :for="`student-${student.id}`" class="form-check-label">
-                  {{ student.avatar }} {{ student.name }} ({{ student.rollNo }})
+                  {{ data.studentName(student) }}
+                  <span v-if="student.rollNo"> ({{ student.rollNo }})</span>
                 </label>
               </div>
             </div>
@@ -47,19 +48,28 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useDataStore } from '../../stores/dataStore.js'
+import { apiErrorMessage } from '../../services/api.js'
 
 const data = useDataStore()
 
 const selectedClass = ref('')
 const attendanceDate = ref(new Date().toISOString().split('T')[0])
 const presentStudents = ref([])
+const saving = ref(false)
+const error = ref('')
 
 const classes = computed(() => data.classes.value)
 const classStudents = computed(() => {
   if (!selectedClass.value) return []
-  return data.students.value.filter(s => s.class === selectedClass.value)
+  return data.students.value.filter(
+    (s) => String(s.class_id) === String(selectedClass.value) || String(s.class) === String(selectedClass.value),
+  )
+})
+
+onMounted(async () => {
+  await Promise.all([data.fetchStudents(), data.fetchClasses(), data.fetchAttendance()]).catch(() => {})
 })
 
 const filterStudents = () => {
@@ -75,8 +85,40 @@ const togglePresent = (id) => {
   }
 }
 
-const saveAttendance = () => {
-  alert('Attendance marked for ' + presentStudents.value.length + ' students')
+const saveAttendance = async () => {
+  if (!selectedClass.value) return alert('Please select a class')
+
+  saving.value = true
+  error.value = ''
+
+  try {
+    const promises = classStudents.value.map(async (student) => {
+      const existing = data.attendance.value.find(
+        (a) => String(a.student_id) === String(student.id) && String(a.date) === String(attendanceDate.value),
+      )
+
+      const payload = {
+        student_id: student.id,
+        class_id: selectedClass.value,
+        date: attendanceDate.value,
+        status: presentStudents.value.includes(student.id) ? 'present' : 'absent',
+      }
+
+      if (existing && existing.id) {
+        return data.updateAttendance(existing.id, { ...existing, ...payload })
+      }
+
+      return data.addAttendance(payload)
+    })
+
+    await Promise.all(promises)
+    await data.fetchAttendance()
+    alert('Attendance saved.')
+  } catch (err) {
+    error.value = apiErrorMessage(err, 'Unable to save attendance.')
+  } finally {
+    saving.value = false
+  }
 }
 </script>
 

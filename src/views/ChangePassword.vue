@@ -15,7 +15,7 @@
           <div class="mb-3">
             <label class="form-label">New Password *</label>
             <input v-model="form.newPassword" type="password" class="form-control" required>
-            <small class="text-muted">At least 6 characters</small>
+            <small class="text-muted">At least 8 characters</small>
           </div>
           <div class="mb-3">
             <label class="form-label">Confirm Password *</label>
@@ -40,6 +40,7 @@
 
 <script setup>
 import { ref } from 'vue'
+import { useAuth } from '../stores/authStore.js'
 
 const form = ref({
   currentPassword: '',
@@ -48,10 +49,11 @@ const form = ref({
 })
 
 const message = ref(null)
+const auth = useAuth()
 
-const changePassword = () => {
-  if (form.value.newPassword.length < 6) {
-    message.value = { type: 'error', text: 'Password must be at least 6 characters' }
+const changePassword = async () => {
+  if (form.value.newPassword.length < 8) {
+    message.value = { type: 'error', text: 'Password must be at least 8 characters' }
     return
   }
 
@@ -60,8 +62,16 @@ const changePassword = () => {
     return
   }
 
-  message.value = { type: 'success', text: 'Password changed successfully!' }
-  form.value = { currentPassword: '', newPassword: '', confirmPassword: '' }
+  const result = await auth.changePassword(auth.currentUser.value, form.value.newPassword)
+
+  message.value = {
+    type: result.success ? 'success' : 'error',
+    text: result.message
+  }
+
+  if (result.success) {
+    form.value = { currentPassword: '', newPassword: '', confirmPassword: '' }
+  }
 }
 </script>
 

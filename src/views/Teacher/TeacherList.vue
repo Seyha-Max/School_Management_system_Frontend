@@ -78,12 +78,16 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import axios from 'axios'
+import { useDataStore } from '../../stores/dataStore.js'
+import { apiErrorMessage } from '../../services/api.js'
+
+const data = useDataStore()
 
 const searchQuery = ref('')
-const teachers = ref([])
 const loading = ref(false)
 const error = ref('')
+
+const teachers = computed(() => data.teachers.value)
 
 const filteredTeachers = computed(() => {
   const query = searchQuery.value.trim().toLowerCase()
@@ -100,37 +104,34 @@ const filteredTeachers = computed(() => {
   })
 })
 
-const fetchTeachers = async () => {
+const loadTeachers = async () => {
   loading.value = true
   error.value = ''
 
   try {
-    const response = await axios.get('http://127.0.0.1:8000/api/teacher')
-    const teachersData = response.data?.data ?? response.data
-    teachers.value = Array.isArray(teachersData) ? teachersData : (teachersData ? [teachersData] : [])
+    await data.fetchTeachers()
   } catch (fetchError) {
     console.error('Error fetching teachers:', fetchError)
-    error.value = 'Unable to load teachers.'
+    error.value = apiErrorMessage(fetchError, 'Unable to load teachers.')
   } finally {
     loading.value = false
   }
 }
 
 const deleteTeacher = async (id) => {
-  if (confirm('Are you sure you want to delete this teacher?')) {
-    try {
-      await axios.delete(`http://127.0.0.1:8000/api/teachers/${id}`)
-      teachers.value = teachers.value.filter((teacher) => teacher.id !== id)
-    } catch (deleteError) {
-      console.error('Delete failed:', deleteError)
-      error.value = 'Unable to delete teacher.'
-    }
+  if (!confirm('Are you sure you want to delete this teacher?')) return
+
+  error.value = ''
+
+  try {
+    await data.deleteTeacher(id)
+  } catch (deleteError) {
+    console.error('Delete failed:', deleteError)
+    error.value = apiErrorMessage(deleteError, 'Unable to delete teacher.')
   }
 }
 
-onMounted(() => {
-  fetchTeachers()
-})
+onMounted(loadTeachers)
 </script>
 
 <style scoped>

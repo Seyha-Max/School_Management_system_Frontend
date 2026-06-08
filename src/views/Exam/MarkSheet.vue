@@ -27,13 +27,13 @@
                 <td>{{ student.rollNo }}</td>
                 <td>{{ student.name }}</td>
                 <td>
-                  <input type="number" class="form-control form-control-sm" min="0" max="100" placeholder="Enter marks">
+                  <input v-model.number="marks[student.id]" type="number" class="form-control form-control-sm" min="0" max="100" placeholder="Enter marks">
                 </td>
                 <td><span class="badge bg-secondary">-</span></td>
               </tr>
             </tbody>
           </table>
-          <button type="button" class="btn btn-primary">Submit Marks</button>
+          <button type="button" class="btn btn-primary" @click="submitMarks">Submit Marks</button>
         </div>
       </div>
     </div>
@@ -41,18 +41,68 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useDataStore } from '../../stores/dataStore.js'
+import { apiErrorMessage } from '../../services/api.js'
 
+const route = useRoute()
+const router = useRouter()
 const data = useDataStore()
 
+const examId = ref(route.params.id || '')
 const selectedClass = ref('')
+const marks = ref({})
 
 const classes = computed(() => data.classes.value)
 const classStudents = computed(() => {
   if (!selectedClass.value) return []
-  return data.students.value.filter(s => s.class === selectedClass.value)
+  return data.students.value.filter(
+    (s) => String(s.class_id) === String(selectedClass.value) || String(s.class) === String(selectedClass.value),
+  )
 })
+
+onMounted(async () => {
+  await Promise.all([data.fetchStudents(), data.fetchClasses(), data.fetchResults(), data.fetchExams()]).catch(() => {})
+
+  // prefill marks for this exam
+  const existingResults = data.results.value.filter((r) => String(r.exam_id) === String(examId.value))
+  existingResults.forEach((r) => {
+    marks.value[String(r.student_id)] = r.marks ?? r.mark ?? r.score ?? 0
+  })
+})
+
+const submitMarks = async () => {
+  try {
+    const promises = classStudents.value.map(async (student) => {
+      const m = marks.value[String(student.id)]
+      if (m == null) return
+
+      const existing = data.results.value.find(
+        (r) => String(r.exam_id) === String(examId.value) && String(r.student_id) === String(student.id),
+      )
+
+      const payload = {
+        student_id: student.id,
+        exam_id: examId.value,
+        marks: Number(m),
+      }
+
+      if (existing && existing.id) {
+        return data.updateResult(existing.id, { ...existing, ...payload })
+      }
+
+      return data.addResult(payload)
+    })
+
+    await Promise.all(promises)
+    await data.fetchResults()
+    alert('Marks saved.')
+    router.push('/exams')
+  } catch (err) {
+    alert(apiErrorMessage(err, 'Unable to save marks.'))
+  }
+}
 </script>
 
 <style scoped>

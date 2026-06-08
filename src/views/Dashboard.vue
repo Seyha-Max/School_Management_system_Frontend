@@ -167,12 +167,12 @@
         </div>
         <div class="card-body">
           <div class="row">
-            <div v-for="subject in data.subjects.value.slice(0, 3)" :key="subject.id" class="col-md-4 mb-3">
+            <div v-for="subject in teacherSubjects.value.slice(0, 3)" :key="subject.id" class="col-md-4 mb-3">
               <div class="card" style="border: 1px solid #E9ECEF;">
                 <div class="card-body">
-                  <h5 class="card-title text-primary">{{ subject.name }}</h5>
-                  <p class="card-text text-muted mb-2">Code: {{ subject.code }}</p>
-                  <small class="text-muted">Classes: {{ subject.classes }}</small>
+                  <h5 class="card-title text-primary">{{ subject.subject_name || subject.name }}</h5>
+                  <p class="card-text text-muted mb-2">Code: {{ subject.code || subject.subject_code || '' }}</p>
+                  <small class="text-muted">Classes: {{ subject.classes || '' }}</small>
                 </div>
               </div>
             </div>
@@ -194,7 +194,7 @@
                 <i class="fas fa-inbox" style="font-size: 2rem;"></i>
                 <p class="mt-2">No results yet</p>
               </div>
-              <div v-for="result in data.results.value.slice(0, 3)" :key="result.id" class="mb-3 pb-3 border-bottom">
+              <div v-for="result in studentResults.value.slice(0, 3)" :key="result.id" class="mb-3 pb-3 border-bottom">
                 <div class="d-flex justify-content-between">
                   <div>
                     <h6 class="mb-1">{{ result.exam }}</h6>
@@ -332,6 +332,12 @@ const currentDate = ref('')
 
 const userRole = computed(() => auth.currentUser?.role || 'admin')
 
+const teacherRecord = computed(() => auth.currentUser ? data.findTeacherByUserId(auth.currentUser.id) : null)
+const teacherSubjects = computed(() => (teacherRecord.value ? data.getSubjectsForTeacher(teacherRecord.value.id) : []))
+
+const studentRecord = computed(() => auth.currentUser ? data.findStudentByUserId(auth.currentUser.id) : null)
+const studentResults = computed(() => (studentRecord.value ? data.getResultsForStudent(studentRecord.value.id) : []))
+
 onMounted(() => {
   const today = new Date()
   currentDate.value = today.toLocaleDateString('en-US', {
@@ -340,6 +346,8 @@ onMounted(() => {
     month: 'long',
     day: 'numeric'
   })
+  // load core collections for dashboard widgets
+  data.fetchCoreData().catch(() => {})
 })
 </script>
 

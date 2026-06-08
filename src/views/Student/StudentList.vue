@@ -12,41 +12,33 @@
       </router-link>
     </div>
 
-    <div class="card shadow-sm mb-4" style="border:none;">
+    <div class="card shadow-sm mb-4" style="border: none;">
       <div class="card-body">
         <input
           v-model="searchQuery"
           type="text"
           class="form-control"
-          placeholder="Search student..."
-        />
+          placeholder="Search by name, phone, parent, class, or section"
+        >
       </div>
     </div>
 
+    <div v-if="loading" class="alert alert-info">Loading students...</div>
+    <div v-if="error" class="alert alert-danger">{{ error }}</div>
+
     <div class="table-responsive">
-
-      <div v-if="loading" class="alert alert-info">
-        Loading students...
-      </div>
-
-      <div v-if="error" class="alert alert-danger">
-        {{ error }}
-      </div>
-
       <table class="table table-hover">
         <thead>
           <tr>
             <th>ID</th>
             <th>User ID</th>
-            <th>Firstname</th>
-            <th>Lastname</th>
+            <th>Name</th>
             <th>Gender</th>
             <th>DOB</th>
             <th>Phone</th>
-            <th>Address</th>
             <th>Class</th>
             <th>Section</th>
-            <th>Parent Name</th>
+            <th>Parent</th>
             <th>Parent Phone</th>
             <th>Profile</th>
             <th>Actions</th>
@@ -54,75 +46,47 @@
         </thead>
 
         <tbody>
-
-          <tr v-if="filteredStudents.length === 0">
-            <td colspan="14" class="text-center py-4 text-muted">
+          <tr v-if="filteredStudents.length === 0 && !loading">
+            <td colspan="12" class="text-center py-4 text-muted">
               No students found
             </td>
           </tr>
 
-          <tr
-            v-for="student in filteredStudents"
-            :key="student.id"
-          >
+          <tr v-for="student in filteredStudents" :key="student.id">
             <td>{{ student.id }}</td>
-
             <td>{{ student.user_id }}</td>
-
-            <td>{{ student.firstname }}</td>
-
-            <td>{{ student.lastname }}</td>
-
+            <td>
+              <strong>{{ data.studentName(student) }}</strong>
+              <div class="text-muted small">{{ student.address }}</div>
+            </td>
             <td>{{ student.gender }}</td>
-
             <td>{{ student.dob }}</td>
-
             <td>{{ student.phone }}</td>
-
-            <td>{{ student.address }}</td>
-
-            <td>
-              {{ student.class?.name ?? student.class_id }}
-            </td>
-
-            <td>
-              {{ student.section?.name ?? student.section_id }}
-            </td>
-
+            <td>{{ data.className(student.class_id) }}</td>
+            <td>{{ data.sectionName(student.section_id) }}</td>
             <td>{{ student.parent_name }}</td>
-
             <td>{{ student.parent_phone }}</td>
-
             <td>
               <img
                 v-if="student.profile_image"
-                :src="student.profile_image"
-                width="50"
-                height="50"
-                style="object-fit:cover;border-radius:50%;"
-              />
-
-              <span v-else>No Image</span>
-            </td>
-
-            <td>
-              <router-link
-                :to="`/students/edit/${student.id}`"
-                class="btn btn-sm btn-warning me-1"
+                :src="assetUrl(student.profile_image)"
+                width="48"
+                height="48"
+                class="profile-image"
+                alt="Student profile"
               >
+              <span v-else class="text-muted">No image</span>
+            </td>
+            <td>
+              <router-link :to="`/students/edit/${student.id}`" class="btn btn-sm btn-warning me-1">
                 <i class="fas fa-edit"></i>
               </router-link>
 
-              <button
-                class="btn btn-sm btn-danger"
-                @click="deleteStudent(student.id)"
-              >
+              <button class="btn btn-sm btn-danger" @click="deleteStudent(student.id)">
                 <i class="fas fa-trash"></i>
               </button>
             </td>
-
           </tr>
-
         </tbody>
       </table>
     </div>
@@ -130,77 +94,68 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
-import axios from 'axios'
+import { computed, onMounted, ref } from 'vue'
+import { useDataStore } from '../../stores/dataStore.js'
+import { apiErrorMessage, assetUrl } from '../../services/api.js'
 
-const students = ref([])
+const data = useDataStore()
+
 const loading = ref(false)
 const error = ref('')
 const searchQuery = ref('')
 
-const fetchStudents = async () => {
+const students = computed(() => data.students.value)
+
+const loadStudents = async () => {
   loading.value = true
   error.value = ''
 
   try {
-    const response = await axios.get(
-      'http://127.0.0.1:8000/api/student'
-    )
-
-    students.value =
-      response.data?.data ??
-      response.data
-  } catch (err) {
-    console.error(err)
-    error.value = 'Unable to load students.'
+    await Promise.all([
+      data.fetchStudents(),
+      data.fetchClasses(),
+      data.fetchSections()
+    ])
+  } catch (loadError) {
+    error.value = apiErrorMessage(loadError, 'Unable to load students.')
   } finally {
     loading.value = false
   }
 }
 
 const filteredStudents = computed(() => {
+  const query = searchQuery.value.trim().toLowerCase()
+  if (!query) return students.value
 
-  const query =
-    searchQuery.value.toLowerCase()
+  return students.value.filter((student) => {
+    const values = [
+      data.studentName(student),
+      student.phone,
+      student.parent_name,
+      student.parent_phone,
+      data.className(student.class_id),
+      data.sectionName(student.section_id)
+    ]
 
-  return students.value.filter(student => {
-
-    const fullname =
-      `${student.firstname} ${student.lastname}`
-
-    return (
-      fullname.toLowerCase().includes(query) ||
-      student.phone?.toLowerCase().includes(query) ||
-      student.parent_name?.toLowerCase().includes(query)
+    return values.some((value) =>
+      String(value || '').toLowerCase().includes(query)
     )
   })
 })
 
 const deleteStudent = async (id) => {
+  if (!confirm('Delete this student?')) return
 
-  if (!confirm('Delete this student?'))
-    return
+  error.value = ''
 
   try {
-
-    await axios.delete(
-      `http://127.0.0.1:8000/api/student/${id}`
-    )
-
-    students.value =
-      students.value.filter(
-        student => student.id !== id
-      )
-
-  } catch (err) {
-    console.error(err)
-    error.value = 'Unable to delete student.'
+    await data.deleteStudent(id)
+  } catch (deleteError) {
+    error.value = apiErrorMessage(deleteError, 'Unable to delete student.')
   }
 }
 
-onMounted(() => {
-  fetchStudents()
-})
+onMounted(loadStudents)
 </script>
 
 <style scoped>
@@ -221,7 +176,8 @@ onMounted(() => {
   color: white;
 }
 
-.table tbody tr:hover {
-  background-color: #f8f9fa;
+.profile-image {
+  object-fit: cover;
+  border-radius: 50%;
 }
 </style>

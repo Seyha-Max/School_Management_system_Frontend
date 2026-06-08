@@ -17,10 +17,10 @@
           </div>
           <div class="mb-3">
             <label class="form-label">Teacher *</label>
-            <select v-model="form.teacher" class="form-select" required>
+            <select v-model="form.teacher_id" class="form-select" required>
               <option value="">Select Teacher</option>
-              <option v-for="teacher in teachers" :key="teacher.id" :value="teacher.name">
-                {{ teacher.name }}
+              <option v-for="teacher in teachers" :key="teacher.id" :value="teacher.id">
+                {{ teacher.name || teacher.firstname || teacher.email }}
               </option>
             </select>
           </div>
@@ -52,16 +52,20 @@ const data = useDataStore()
 const form = ref({
   name: '',
   code: '',
-  teacher: '',
+  teacher_id: '',
   classes: '',
   type: 'main'
 })
 
 const teachers = computed(() => data.teachers.value)
 
-const addSubject = () => {
-  data.addSubject(form.value)
-  router.push('/subjects')
+const addSubject = async () => {
+  try {
+    await data.addSubject(form.value)
+    router.push('/subjects')
+  } catch (err) {
+    alert('Unable to add subject.')
+  }
 }
 </script>
 

@@ -102,61 +102,41 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
-import axios from 'axios'
+import { ref, computed, onMounted } from 'vue'
+import { useDataStore } from '../../stores/dataStore.js'
+import { apiErrorMessage } from '../../services/api.js'
 
-const classes = ref([])
+const data = useDataStore()
+
 const loading = ref(false)
 const error = ref('')
 
-const fetchClasses = async () => {
+const classes = computed(() => data.classes.value)
 
+const fetchClasses = async () => {
   loading.value = true
   error.value = ''
 
   try {
-
-    const response = await axios.get(
-      'http://127.0.0.1:8000/api/class'
-    )
-
-    classes.value =
-      response.data?.data ??
-      response.data
-
+    await data.fetchClasses()
   } catch (err) {
-
     console.error(err)
-    error.value = 'Unable to load classes.'
-
+    error.value = apiErrorMessage(err, 'Unable to load classes.')
   } finally {
-
     loading.value = false
-
   }
 }
 
 const deleteClass = async (id) => {
+  if (!confirm('Delete this class?')) return
 
-  if (!confirm('Delete this class?'))
-    return
+  error.value = ''
 
   try {
-
-    await axios.delete(
-      `http://127.0.0.1:8000/api/class/${id}`
-    )
-
-    classes.value =
-      classes.value.filter(
-        cls => cls.id !== id
-      )
-
+    await data.deleteClass(id)
   } catch (err) {
-
     console.error(err)
-    error.value = 'Unable to delete class.'
-
+    error.value = apiErrorMessage(err, 'Unable to delete class.')
   }
 }
 

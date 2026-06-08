@@ -15,7 +15,7 @@
         <div class="d-flex align-items-center gap-3">
           <div class="user-profile" @click="showDropdown = !showDropdown">
             <div class="user-avatar">
-              {{ auth.user.value?.avatar || '👤' }}
+              {{ auth.user.value?.avatar || 'U' }}
             </div>
             <div class="d-none d-sm-block">
               <small class="text-white d-block">{{ auth.user.value?.name }}</small>
@@ -57,6 +57,7 @@ const logout = () => {
 }
 
 const formatRole = (role) => {
+  if (!role) return 'User'
   return role.charAt(0).toUpperCase() + role.slice(1)
 }
 </script>

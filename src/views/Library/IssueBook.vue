@@ -9,8 +9,8 @@
             <label class="form-label">Select Student *</label>
             <select v-model="form.student" class="form-select" required>
               <option value="">Select Student</option>
-              <option v-for="student in students" :key="student.id" :value="student.name">
-                {{ student.name }} - {{ student.class }}
+              <option v-for="student in students" :key="student.id" :value="student.id">
+                {{ student.firstname || student.name }} {{ student.lastname || '' }} - {{ student.class_id || student.class }}
               </option>
             </select>
           </div>
@@ -18,7 +18,7 @@
             <label class="form-label">Select Book *</label>
             <select v-model="form.book" class="form-select" required>
               <option value="">Select Book</option>
-              <option v-for="book in availableBooks" :key="book.id" :value="book.title">
+              <option v-for="book in availableBooks" :key="book.id" :value="book.id">
                 {{ book.title }}
               </option>
             </select>
@@ -57,11 +57,23 @@ const form = ref({
 })
 
 const students = computed(() => data.students.value)
-const availableBooks = computed(() => data.books.value.filter(b => b.availableCount > 0))
+const availableBooks = computed(() => data.books.value.filter((b) => (b.availableCount ?? b.available_count ?? 0) > 0))
 
-const issueBook = () => {
-  alert('Book issued successfully')
-  router.push('/library')
+const issueBook = async () => {
+  try {
+    const payload = {
+      student_id: form.value.student,
+      book_id: form.value.book,
+      issue_date: form.value.issueDate,
+      due_date: form.value.dueDate,
+    }
+
+    await data.issueBook(payload)
+    await data.fetchBooks()
+    router.push('/library')
+  } catch (err) {
+    alert(err?.message || 'Unable to issue book')
+  }
 }
 </script>
 
