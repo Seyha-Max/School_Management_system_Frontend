@@ -1,46 +1,19 @@
 <template>
   <div>
-    <h1 class="page-title">
-      <i class="fas fa-plus"></i>
-      Add New Class
-    </h1>
-
+    <h1 class="page-title"><i class="fas fa-plus"></i> Add New Class</h1>
+    <div v-if="error" class="alert alert-danger">{{ error }}</div>
     <div class="card shadow-sm" style="border: none; max-width: 600px;">
-      <div class="card-header" style="background: #003366; color: white;">
-        Class Information
-      </div>
+      <div class="card-header" style="background: #003366; color: white;">Class Information</div>
       <div class="card-body">
         <form @submit.prevent="addClass">
           <div class="mb-3">
             <label class="form-label">Class Name *</label>
-            <input v-model="form.name" type="text" class="form-control" placeholder="e.g., Class X" required>
-          </div>
-          <div class="mb-3">
-            <label class="form-label">Section *</label>
-            <select v-model="form.section" class="form-select" required>
-              <option value="">Select Section</option>
-              <option value="A">A</option>
-              <option value="B">B</option>
-              <option value="C">C</option>
-              <option value="D">D</option>
-            </select>
-          </div>
-          <div class="mb-3">
-            <label class="form-label">Class Teacher *</label>
-            <select v-model="form.teacher_id" class="form-select" required>
-              <option value="">Select Teacher</option>
-              <option v-for="teacher in teachers" :key="teacher.id" :value="teacher.id">
-                {{ teacher.name || teacher.firstname || teacher.email }}
-              </option>
-            </select>
-          </div>
-          <div class="mb-3">
-            <label class="form-label">Total Strength *</label>
-            <input v-model.number="form.totalStrength" type="number" class="form-control" required>
+            <input v-model="form.class_name" type="text" class="form-control" placeholder="e.g., Class X" required />
           </div>
           <div class="d-flex gap-2">
-            <button type="submit" class="btn btn-primary">
-              <i class="fas fa-save me-2"></i>Add Class
+            <button type="submit" class="btn btn-primary" :disabled="saving">
+              <span v-if="saving" class="spinner-border spinner-border-sm me-2"></span>
+              <i v-else class="fas fa-save me-2"></i>Add Class
             </button>
             <router-link to="/classes" class="btn btn-secondary">Cancel</router-link>
           </div>
@@ -51,43 +24,32 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useDataStore } from '../../stores/dataStore.js'
+import { apiErrorMessage } from '../../services/api.js'
 
 const router = useRouter()
 const data = useDataStore()
-
-const form = ref({
-  name: '',
-  section: '',
-  teacher_id: '',
-  studentCount: 0,
-  totalStrength: 40,
-  status: 'active'
-})
-
-const teachers = computed(() => data.teachers.value)
+const saving = ref(false)
+const error = ref('')
+const form = reactive({ class_name: '' })
 
 const addClass = async () => {
+  saving.value = true
+  error.value = ''
   try {
-    await data.addClass(form.value)
+    await data.addClass({ ...form })
     router.push('/classes')
   } catch (err) {
-    alert('Unable to add class.')
+    error.value = apiErrorMessage(err, 'Unable to add class.')
+  } finally {
+    saving.value = false
   }
 }
 </script>
 
 <style scoped>
-.page-title {
-  color: #003366;
-  font-weight: 700;
-  margin-bottom: 2rem;
-}
-
-.form-label {
-  color: #003366;
-  font-weight: 600;
-}
+.page-title { color: #003366; font-weight: 700; margin-bottom: 2rem; }
+.form-label { color: #003366; font-weight: 600; }
 </style>

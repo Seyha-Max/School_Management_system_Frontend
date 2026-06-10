@@ -1,280 +1,210 @@
-import { reactive, computed } from "vue";
-import { api, apiErrorMessage, listResource, unwrap } from "../services/api.js";
+import { computed, reactive } from 'vue'
+import { api, apiErrorMessage, endpoints } from '../services/api.js'
 
 const state = reactive({
   user: null,
-  isLoggedIn: false,
-  userRole: null,
   token: null,
   roles: [],
-  users: [],
   loading: false,
-});
+  error: ''
+})
 
-const roleName = (role) => role?.role_name || role?.name || role?.role || "";
+const normalizeRole = (roleName) => {
+  if (!roleName) return 'guest'
+  const r = String(roleName).toLowerCase().trim()
+  if (r.includes('admin')) return 'admin'
+  if (r.includes('teacher')) return 'teacher'
+  if (r.includes('student')) return 'student'
+  return r
+}
 
-const roleForUser = (user) => {
-  if (!user) return "";
+export const ROLE_PERMISSIONS = {
+  admin: {
+    routes: ['*'],
+    sidebar: ['dashboard', 'students', 'teachers', 'classes', 'subjects', 'attendance', 'attendance-report', 'users', 'profile', 'change-password'],
+    canManageStudents: true,
+    canManageTeachers: true,
+    canAddClass: true,
+    canEditClass: true,
+    canDeleteClass: true,
+    canManageSubjects: true,
+    canManageUsers: true,
+    canMarkAttendance: true,
+    canViewReports: true,
+    canUpdateProfile: true,
+  },
+  teacher: {
+    routes: ['/', '/students', '/students/add', '/students/edit/:id', '/classes', '/classes/add', '/attendance', '/attendance/report', '/subjects', '/profile', '/change-password'],
+    sidebar: ['dashboard', 'students', 'classes', 'subjects', 'attendance', 'attendance-report', 'profile', 'change-password'],
+    canManageStudents: true,
+    canManageTeachers: false,
+    canAddClass: true,
+    canEditClass: false,
+    canDeleteClass: false,
+    canManageSubjects: false,
+    canManageUsers: false,
+    canMarkAttendance: true,
+    canViewReports: true,
+    canUpdateProfile: true,
+  },
+  student: {
+    routes: ['/', '/attendance/report', '/profile', '/change-password'],
+    sidebar: ['dashboard', 'attendance-report', 'profile', 'change-password'],
+    canManageStudents: false,
+    canManageTeachers: false,
+    canAddClass: false,
+    canEditClass: false,
+    canDeleteClass: false,
+    canManageSubjects: false,
+    canManageUsers: false,
+    canMarkAttendance: false,
+    canViewReports: true,
+    canUpdateProfile: true,
+  },
+  guest: {
+    routes: [],
+    sidebar: [],
+    canManageStudents: false,
+    canManageTeachers: false,
+    canAddClass: false,
+    canEditClass: false,
+    canDeleteClass: false,
+    canManageSubjects: false,
+    canManageUsers: false,
+    canMarkAttendance: false,
+    canViewReports: false,
+    canUpdateProfile: false,
+  }
+}
 
-  if (user.role_name || user.role) {
-    return roleName(user);
+export const useAuth = () => {
+  const initializeAuth = () => {
+    const token = localStorage.getItem('auth_token')
+    const user = localStorage.getItem('auth_user')
+    if (token && user) {
+      state.token = token
+      try { state.user = JSON.parse(user) } catch { state.user = null }
+    }
   }
 
-  const role = state.roles.find(
-    (item) => Number(item.id) === Number(user.role_id),
-  );
-  return roleName(role);
-};
-
-const initials = (name = "") => {
-  const letters = String(name)
-    .trim()
-    .split(/\s+/)
-    .map((part) => part[0])
-    .join("")
-    .slice(0, 2);
-
-  return letters.toUpperCase() || "U";
-};
-
-const persistAuth = () => {
-  if (state.user) {
-    localStorage.setItem("user", JSON.stringify(state.user));
-  }
-
-  if (state.token) {
-    localStorage.setItem("token", state.token);
-  }
-
-  if (state.userRole) {
-    localStorage.setItem("userRole", state.userRole);
-  }
-};
-
-const clearAuth = () => {
-  state.user = null;
-  state.isLoggedIn = false;
-  state.userRole = null;
-  state.token = null;
-  localStorage.removeItem("user");
-  localStorage.removeItem("token");
-  localStorage.removeItem("userRole");
-};
-
-const normalizeUser = (user) => {
-  if (!user) return null;
-
-  const role = roleForUser(user);
-
-  return {
-    ...user,
-    role,
-    avatar: initials(user.name || user.email),
-  };
-};
-
-const loadRoles = async () => {
-  state.roles = await listResource("roles");
-  return state.roles;
-};
-
-const loadUsers = async () => {
-  state.users = await listResource("user");
-  return state.users;
-};
-
-const hydrateUserByEmail = async (email) => {
-  if (!state.roles.length) {
-    await loadRoles();
-  }
-
-  await loadUsers();
-
-  const matchedUser = state.users.find(
-    (item) => String(item.email).toLowerCase() === String(email).toLowerCase(),
-  );
-
-  state.user = normalizeUser(matchedUser || { email, name: email });
-  state.userRole = state.user?.role || null;
-  state.isLoggedIn = Boolean(state.token);
-  persistAuth();
-
-  return state.user;
-};
-
-export const useAuthStore = () => {
   const login = async (email, password) => {
-    state.loading = true;
-
+    state.loading = true
+    state.error = ''
     try {
-      const response = await api.post("/login", { email, password });
-      const payload = response.data || {};
+      const res = await api.post(endpoints.login, { email, password })
+      const data = res.data
+      const token = data.token || data.access_token || data.data?.token
+      const user = data.user || data.data?.user || { email }
+      state.token = token
+      state.user = user
+      localStorage.setItem('auth_token', token)
+      localStorage.setItem('auth_user', JSON.stringify(user))
+      return { success: true }
+    } catch (err) {
+      const message = apiErrorMessage(err, 'Login failed. Please check your credentials.')
+      state.error = message
+      return { success: false, message }
+    } finally { state.loading = false }
+  }
 
-      // Accept multiple possible token shapes returned by various Laravel setups
-      const token =
-        payload.token ||
-        payload.access_token ||
-        payload.data?.token ||
-        payload.data?.access_token;
-      const user = payload.user || payload.data?.user || payload.data;
-
-      if (!token) {
-        return {
-          success: false,
-          message: payload?.message || "Login did not return a token.",
-        };
-      }
-
-      state.token = token;
-      localStorage.setItem("token", token);
-
-      if (user && user.email) {
-        state.user = normalizeUser(user);
-        state.userRole = state.user?.role || state.userRole;
-        state.isLoggedIn = true;
-        persistAuth();
-      } else {
-        await hydrateUserByEmail(email);
-      }
-
-      return { success: true, message: payload.message || "Login successful." };
-    } catch (error) {
-      clearAuth();
-      return {
-        success: false,
-        message: apiErrorMessage(error, "Invalid email or password."),
-      };
-    } finally {
-      state.loading = false;
-    }
-  };
-
-  const register = async (payload, options = {}) => {
-    state.loading = true;
-
+  const register = async (payload) => {
+    state.loading = true
+    state.error = ''
     try {
-      const response = await api.post("/register", payload);
-      const user = unwrap(response);
-
-      await loadUsers();
-
-      if (options.loginAfter) {
-        return login(payload.email, payload.password);
-      }
-
-      return {
-        success: true,
-        message: response.data?.message || "Registration successful.",
-        data: user,
-      };
-    } catch (error) {
-      return {
-        success: false,
-        message: apiErrorMessage(error, "Registration failed."),
-      };
-    } finally {
-      state.loading = false;
-    }
-  };
-
-  const resetPassword = async (email, password) => {
-    state.loading = true;
-
-    try {
-      if (!state.roles.length) await loadRoles();
-      await loadUsers();
-
-      const user = state.users.find(
-        (item) =>
-          String(item.email).toLowerCase() === String(email).toLowerCase(),
-      );
-
-      if (!user) {
-        return {
-          success: false,
-          message: "No user was found with that email address.",
-        };
-      }
-
-      await api.put(`/user/${user.id}`, {
-        name: user.name,
-        email: user.email,
-        password,
-        role_id: user.role_id,
-        status: user.status || "active",
-      });
-
-      return { success: true, message: "Password was updated." };
-    } catch (error) {
-      return {
-        success: false,
-        message: apiErrorMessage(error, "Password reset failed."),
-      };
-    } finally {
-      state.loading = false;
-    }
-  };
-
-  const changePassword = async (currentUser, password) => {
-    if (!currentUser?.id) {
-      return { success: false, message: "Current user is missing an id." };
-    }
-
-    return resetPassword(currentUser.email, password);
-  };
+      await api.post(endpoints.register, payload)
+      return { success: true, message: 'User registered successfully.' }
+    } catch (err) {
+      const message = apiErrorMessage(err, 'Registration failed.')
+      state.error = message
+      return { success: false, message }
+    } finally { state.loading = false }
+  }
 
   const logout = () => {
-    clearAuth();
-  };
+    state.user = null
+    state.token = null
+    localStorage.removeItem('auth_token')
+    localStorage.removeItem('auth_user')
+  }
 
-  const initializeAuth = async () => {
-    const savedUser = localStorage.getItem("user");
-    const savedToken = localStorage.getItem("token");
-    const savedRole = localStorage.getItem("userRole");
+  const loadRoles = async () => {
+    try {
+      const res = await api.get(endpoints.roles)
+      const data = res.data
+      state.roles = Array.isArray(data) ? data : Array.isArray(data?.data) ? data.data : []
+    } catch { state.roles = [] }
+  }
 
-    if (savedUser && savedToken) {
-      state.user = JSON.parse(savedUser);
-      state.token = savedToken;
-      state.userRole = savedRole || state.user?.role || null;
-      state.isLoggedIn = true;
+  const resetPassword = async (email, password) => {
+    state.loading = true
+    try {
+      const res = await api.get(endpoints.users)
+      const users = Array.isArray(res.data) ? res.data : Array.isArray(res.data?.data) ? res.data.data : []
+      const found = users.find((u) => u.email === email)
+      if (!found) return { success: false, message: 'User with that email was not found.' }
+      await api.put(`${endpoints.users}/${found.id}`, { password })
+      return { success: true, message: 'Password updated successfully.' }
+    } catch (err) {
+      return { success: false, message: apiErrorMessage(err, 'Password reset failed.') }
+    } finally { state.loading = false }
+  }
+
+  const changePassword = async (user, newPassword) => {
+    state.loading = true
+    try {
+      if (!user?.id) return { success: false, message: 'No user to update.' }
+      await api.put(`${endpoints.users}/${user.id}`, { password: newPassword })
+      return { success: true, message: 'Password changed successfully.' }
+    } catch (err) {
+      return { success: false, message: apiErrorMessage(err, 'Password change failed.') }
+    } finally { state.loading = false }
+  }
+
+  const userRole = computed(() => {
+    const u = state.user
+    if (!u) return 'guest'
+    const direct = u.role_name || u.role
+    if (direct) return normalizeRole(direct)
+    if (u.role_id && state.roles.length > 0) {
+      const roleObj = state.roles.find(r => Number(r.id) === Number(u.role_id))
+      if (roleObj) return normalizeRole(roleObj.role_name || roleObj.name)
     }
-  };
+    return 'admin'
+  })
 
-  const roleIdByName = (name) => {
-    const role = state.roles.find(
-      (item) => roleName(item).toLowerCase() === String(name).toLowerCase(),
-    );
+  const permissions = computed(() => ROLE_PERMISSIONS[userRole.value] || ROLE_PERMISSIONS.guest)
+  const can = (action) => permissions.value[action] === true
 
-    return role?.id || null;
-  };
+  const canAccessRoute = (path) => {
+    const perms = permissions.value
+    if (!perms.routes) return false
+    if (perms.routes.includes('*')) return true
+    return perms.routes.some(r => {
+      if (r.includes(':')) {
+        const base = r.split('/:')[0]
+        return path === base || path.startsWith(base + '/')
+      }
+      return path === r
+    })
+  }
 
   return {
     state,
-    login,
-    logout,
-    register,
-    resetPassword,
-    changePassword,
-    initializeAuth,
-    loadRoles,
-    loadUsers,
-    roleIdByName,
-    roleForUser,
-    user: computed(() => state.user),
-    users: computed(() => state.users),
-    roles: computed(() => state.roles),
-    isLoggedIn: computed(() => state.isLoggedIn),
-    userRole: computed(() => state.userRole),
+    isLoggedIn: computed(() => !!state.token),
     currentUser: computed(() => state.user),
+    roles: computed(() => state.roles),
     loading: computed(() => state.loading),
-    availableRoles: computed(() =>
-      state.roles.map((role) => ({
-        id: role.id,
-        role: roleName(role),
-        name: roleName(role),
-      })),
-    ),
-  };
-};
-
-export const useAuth = useAuthStore;
+    error: computed(() => state.error),
+    userRole,
+    permissions,
+    can,
+    canAccessRoute,
+    initializeAuth,
+    login,
+    register,
+    logout,
+    loadRoles,
+    resetPassword,
+    changePassword
+  }
+}

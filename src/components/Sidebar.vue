@@ -1,335 +1,119 @@
 <template>
-  <div :class="['sidebar', { 'collapsed': !sidebarOpen }]">
-    <ul>
-      <!-- Admin Menu -->
-      <template v-if="userRole === 'admin'">
-        <li class="nav-item section-title">MAIN</li>
-        <router-link to="/" class="nav-link" active-class="active">
-          <i class="fas fa-home"></i>
-          <span>Dashboard</span>
-        </router-link>
+  <aside :class="['sidebar', { open: sidebarOpen }]">
+    <div class="role-badge">
+      <i :class="roleIcon"></i>
+      <span>{{ roleLabel }}</span>
+    </div>
 
-        <li class="nav-item section-title">ACADEMIC</li>
-        <router-link to="/students" class="nav-link" active-class="active">
-          <i class="fas fa-users"></i>
-          <span>Students</span>
-        </router-link>
-        <router-link to="/teachers" class="nav-link" active-class="active">
-          <i class="fas fa-chalkboard-user"></i>
-          <span>Teachers</span>
-        </router-link>
-        <router-link to="/classes" class="nav-link" active-class="active">
-          <i class="fas fa-building"></i>
-          <span>Classes</span>
-        </router-link>
-        <router-link to="/subjects" class="nav-link" active-class="active">
-          <i class="fas fa-book"></i>
-          <span>Subjects</span>
-        </router-link>
+    <nav class="sidebar-nav">
+      <router-link to="/" class="nav-item" active-class="active" exact>
+        <i class="fas fa-tachometer-alt"></i><span>Dashboard</span>
+      </router-link>
 
-        <li class="nav-item section-title">OPERATIONS</li>
-        <router-link to="/attendance" class="nav-link" active-class="active">
-          <i class="fas fa-clipboard-check"></i>
-          <span>Attendance</span>
-        </router-link>
-        <router-link to="/exams" class="nav-link" active-class="active">
-          <i class="fas fa-file-alt"></i>
-          <span>Exams</span>
-        </router-link>
-        <router-link to="/homework" class="nav-link" active-class="active">
-          <i class="fas fa-tasks"></i>
-          <span>Homework</span>
-        </router-link>
-
-        <li class="nav-item section-title">FINANCE</li>
-        <router-link to="/fees" class="nav-link" active-class="active">
-          <i class="fas fa-money-bill"></i>
-          <span>Fees</span>
-        </router-link>
-
-        <li class="nav-item section-title">RESOURCES</li>
-        <router-link to="/library" class="nav-link" active-class="active">
-          <i class="fas fa-book-open"></i>
-          <span>Library</span>
-        </router-link>
-        <router-link to="/transport" class="nav-link" active-class="active">
-          <i class="fas fa-bus"></i>
-          <span>Transport</span>
-        </router-link>
-
-        <li class="nav-item section-title">COMMUNICATION</li>
-        <router-link to="/notices" class="nav-link" active-class="active">
-          <i class="fas fa-bell"></i>
-          <span>Notices</span>
-        </router-link>
-
-        <li class="nav-item section-title">REPORTS</li>
-        <router-link to="/reports" class="nav-link" active-class="active">
-          <i class="fas fa-chart-bar"></i>
-          <span>Reports</span>
+      <template v-if="hasSidebar('students')">
+        <div class="nav-section">Students</div>
+        <router-link to="/students" class="nav-item" active-class="active">
+          <i class="fas fa-user-graduate"></i><span>Students</span>
         </router-link>
       </template>
 
-      <!-- Teacher Menu -->
-      <template v-else-if="userRole === 'teacher'">
-        <li class="nav-item section-title">MAIN</li>
-        <router-link to="/" class="nav-link" active-class="active">
-          <i class="fas fa-home"></i>
-          <span>Dashboard</span>
-        </router-link>
-
-        <li class="nav-item section-title">MY CLASSES</li>
-        <router-link to="/classes" class="nav-link" active-class="active">
-          <i class="fas fa-building"></i>
-          <span>Classes</span>
-        </router-link>
-
-        <li class="nav-item section-title">TEACHING</li>
-        <router-link to="/attendance" class="nav-link" active-class="active">
-          <i class="fas fa-clipboard-check"></i>
-          <span>Attendance</span>
-        </router-link>
-        <router-link to="/exams" class="nav-link" active-class="active">
-          <i class="fas fa-file-alt"></i>
-          <span>Exams</span>
-        </router-link>
-        <router-link to="/homework" class="nav-link" active-class="active">
-          <i class="fas fa-tasks"></i>
-          <span>Homework</span>
-        </router-link>
-
-        <li class="nav-item section-title">RESOURCES</li>
-        <router-link to="/library" class="nav-link" active-class="active">
-          <i class="fas fa-book-open"></i>
-          <span>Library</span>
-        </router-link>
-
-        <li class="nav-item section-title">COMMUNICATION</li>
-        <router-link to="/notices" class="nav-link" active-class="active">
-          <i class="fas fa-bell"></i>
-          <span>Notices</span>
+      <template v-if="hasSidebar('teachers')">
+        <div class="nav-section">Staff</div>
+        <router-link to="/teachers" class="nav-item" active-class="active">
+          <i class="fas fa-chalkboard-teacher"></i><span>Teachers</span>
         </router-link>
       </template>
 
-      <!-- Student Menu -->
-      <template v-else-if="userRole === 'student'">
-        <li class="nav-item section-title">MAIN</li>
-        <router-link to="/" class="nav-link" active-class="active">
-          <i class="fas fa-home"></i>
-          <span>Dashboard</span>
+      <template v-if="hasSidebar('classes') || hasSidebar('subjects')">
+        <div class="nav-section">Academics</div>
+        <router-link v-if="hasSidebar('classes')" to="/classes" class="nav-item" active-class="active">
+          <i class="fas fa-building"></i><span>Classes</span>
         </router-link>
-
-        <li class="nav-item section-title">MY ACADEMICS</li>
-        <router-link to="/exams" class="nav-link" active-class="active">
-          <i class="fas fa-file-alt"></i>
-          <span>Exams</span>
-        </router-link>
-        <router-link to="/homework" class="nav-link" active-class="active">
-          <i class="fas fa-tasks"></i>
-          <span>Homework</span>
-        </router-link>
-
-        <li class="nav-item section-title">MY RECORDS</li>
-        <router-link to="/attendance-report" class="nav-link" active-class="active">
-          <i class="fas fa-chart-line"></i>
-          <span>Attendance</span>
-        </router-link>
-
-        <li class="nav-item section-title">RESOURCES</li>
-        <router-link to="/library" class="nav-link" active-class="active">
-          <i class="fas fa-book-open"></i>
-          <span>Library</span>
-        </router-link>
-
-        <li class="nav-item section-title">NEWS</li>
-        <router-link to="/notices" class="nav-link" active-class="active">
-          <i class="fas fa-bell"></i>
-          <span>Notices</span>
+        <router-link v-if="hasSidebar('subjects')" to="/subjects" class="nav-item" active-class="active">
+          <i class="fas fa-book"></i><span>Subjects</span>
         </router-link>
       </template>
 
-      <!-- Parent Menu -->
-      <template v-else-if="userRole === 'parent'">
-        <li class="nav-item section-title">MAIN</li>
-        <router-link to="/" class="nav-link" active-class="active">
-          <i class="fas fa-home"></i>
-          <span>Dashboard</span>
+      <template v-if="hasSidebar('attendance') || hasSidebar('attendance-report')">
+        <div class="nav-section">Attendance</div>
+        <router-link v-if="hasSidebar('attendance')" to="/attendance" class="nav-item" active-class="active">
+          <i class="fas fa-calendar-check"></i><span>Mark Attendance</span>
         </router-link>
-
-        <li class="nav-item section-title">CHILD PROGRESS</li>
-        <router-link to="/attendance-report" class="nav-link" active-class="active">
-          <i class="fas fa-chart-line"></i>
-          <span>Attendance</span>
-        </router-link>
-
-        <li class="nav-item section-title">FINANCIAL</li>
-        <router-link to="/fees" class="nav-link" active-class="active">
-          <i class="fas fa-money-bill"></i>
-          <span>Fees</span>
-        </router-link>
-
-        <li class="nav-item section-title">COMMUNICATION</li>
-        <router-link to="/notices" class="nav-link" active-class="active">
-          <i class="fas fa-bell"></i>
-          <span>Notices</span>
+        <router-link v-if="hasSidebar('attendance-report')" to="/attendance/report" class="nav-item" active-class="active">
+          <i class="fas fa-chart-bar"></i><span>Attendance Report</span>
         </router-link>
       </template>
 
-      <!-- Accountant Menu -->
-      <template v-else-if="userRole === 'accountant'">
-        <li class="nav-item section-title">MAIN</li>
-        <router-link to="/" class="nav-link" active-class="active">
-          <i class="fas fa-home"></i>
-          <span>Dashboard</span>
-        </router-link>
-
-        <li class="nav-item section-title">FINANCE</li>
-        <router-link to="/fees" class="nav-link" active-class="active">
-          <i class="fas fa-money-bill"></i>
-          <span>Fees</span>
-        </router-link>
-        <router-link to="/fees/report" class="nav-link" active-class="active">
-          <i class="fas fa-chart-pie"></i>
-          <span>Fee Reports</span>
-        </router-link>
-
-        <li class="nav-item section-title">REPORTS</li>
-        <router-link to="/reports" class="nav-link" active-class="active">
-          <i class="fas fa-chart-bar"></i>
-          <span>Reports</span>
-        </router-link>
-      </template>
-
-      <!-- Receptionist Menu -->
-      <template v-else-if="userRole === 'receptionist'">
-        <li class="nav-item section-title">MAIN</li>
-        <router-link to="/" class="nav-link" active-class="active">
-          <i class="fas fa-home"></i>
-          <span>Dashboard</span>
-        </router-link>
-
-        <li class="nav-item section-title">MANAGEMENT</li>
-        <router-link to="/students" class="nav-link" active-class="active">
-          <i class="fas fa-users"></i>
-          <span>Students</span>
-        </router-link>
-        <router-link to="/classes" class="nav-link" active-class="active">
-          <i class="fas fa-building"></i>
-          <span>Classes</span>
-        </router-link>
-
-        <li class="nav-item section-title">OPERATIONS</li>
-        <router-link to="/fees" class="nav-link" active-class="active">
-          <i class="fas fa-money-bill"></i>
-          <span>Fees</span>
-        </router-link>
-        <router-link to="/transport" class="nav-link" active-class="active">
-          <i class="fas fa-bus"></i>
-          <span>Transport</span>
-        </router-link>
-
-        <li class="nav-item section-title">COMMUNICATION</li>
-        <router-link to="/notices" class="nav-link" active-class="active">
-          <i class="fas fa-bell"></i>
-          <span>Notices</span>
-        </router-link>
-      </template>
-    </ul>
-  </div>
+      <div class="nav-section">Account</div>
+      <router-link v-if="hasSidebar('users')" to="/users" class="nav-item" active-class="active">
+        <i class="fas fa-users-cog"></i><span>Users</span>
+      </router-link>
+      <router-link to="/profile" class="nav-item" active-class="active">
+        <i class="fas fa-id-card"></i><span>Profile</span>
+      </router-link>
+      <router-link to="/change-password" class="nav-item" active-class="active">
+        <i class="fas fa-lock"></i><span>Change Password</span>
+      </router-link>
+    </nav>
+  </aside>
 </template>
 
 <script setup>
 import { computed } from 'vue'
-import { useAuth } from '../stores/authStore.js'
+import { useAuth, ROLE_PERMISSIONS } from '../stores/authStore.js'
 
-defineProps({
-  sidebarOpen: Boolean
-})
-
-defineEmits(['toggle'])
+defineProps({ sidebarOpen: Boolean })
 
 const auth = useAuth()
-const userRole = computed(() => auth.userRole.value)
+const hasSidebar = (key) => {
+  const perms = ROLE_PERMISSIONS[auth.userRole.value] || ROLE_PERMISSIONS.guest
+  return perms.sidebar.includes(key)
+}
+const roleIcon = computed(() => {
+  const r = auth.userRole.value
+  if (r === 'admin') return 'fas fa-user-shield'
+  if (r === 'teacher') return 'fas fa-chalkboard-teacher'
+  if (r === 'student') return 'fas fa-user-graduate'
+  return 'fas fa-user'
+})
+const roleLabel = computed(() => {
+  const r = auth.userRole.value
+  return r.charAt(0).toUpperCase() + r.slice(1)
+})
 </script>
 
 <style scoped>
 .sidebar {
-  position: fixed;
-  top: 0;
-  left: 0;
-  height: 100vh;
-  width: 250px;
-  background: linear-gradient(135deg, #003366 0%, #002244 100%);
-  padding-top: 70px;
-  z-index: 999;
-  overflow-y: auto;
-  box-shadow: 2px 0 10px rgba(0, 0, 0, 0.1);
-  transition: transform 0.3s ease;
+  position: fixed; top: 60px; left: 0;
+  width: 250px; height: calc(100vh - 60px);
+  background: #002855; overflow-y: auto;
+  z-index: 1040; transition: transform 0.3s ease;
 }
-
-.sidebar.collapsed {
-  transform: translateX(-100%);
+.role-badge {
+  display: flex; align-items: center; gap: .6rem;
+  padding: .75rem 1.25rem;
+  background: rgba(0,153,204,.2);
+  border-bottom: 1px solid rgba(255,255,255,.08);
+  color: #7ad4f0; font-size: .82rem; font-weight: 700;
+  text-transform: uppercase; letter-spacing: .08em;
 }
-
-.sidebar ul {
-  list-style: none;
-  padding: 0;
+.sidebar-nav { padding: .5rem 0; }
+.nav-section {
+  color: rgba(255,255,255,.4); font-size: .68rem;
+  font-weight: 700; text-transform: uppercase;
+  letter-spacing: .12em; padding: .9rem 1.25rem .3rem;
 }
-
-.sidebar .nav-item {
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+.nav-item {
+  display: flex; align-items: center; gap: .75rem;
+  color: rgba(255,255,255,.78); text-decoration: none;
+  padding: .58rem 1.25rem; font-size: .875rem;
+  transition: background .15s, color .15s;
 }
-
-.sidebar .nav-link {
-  color: rgba(255, 255, 255, 0.8);
-  padding: 1rem 1.5rem;
-  display: flex;
-  align-items: center;
-  text-decoration: none;
-  transition: all 0.3s ease;
-  cursor: pointer;
-}
-
-.sidebar .nav-link:hover,
-.sidebar .nav-link.active {
-  color: white;
-  background: rgba(0, 153, 204, 0.2);
-  padding-left: 2rem;
-}
-
-.sidebar .nav-link i {
-  margin-right: 10px;
-  width: 20px;
-}
-
-.sidebar .nav-item.section-title {
-  color: rgba(255, 255, 255, 0.5);
-  padding: 1rem 1.5rem 0.5rem;
-  font-size: 0.75rem;
-  text-transform: uppercase;
-  border: none;
-  margin-top: 0.5rem;
-}
-
+.nav-item i { width: 18px; text-align: center; font-size: .875rem; }
+.nav-item:hover { background: rgba(255,255,255,.09); color: white; }
+.nav-item.active { background: rgba(0,153,204,.3); color: #7ad4f0; border-right: 3px solid #0099cc; }
 @media (max-width: 768px) {
-  .sidebar {
-    width: 200px;
-  }
-}
-
-@media (max-width: 576px) {
-  .sidebar {
-    width: 200px;
-  }
-
-  .sidebar .nav-link {
-    padding: 0.75rem 1rem;
-    font-size: 0.9rem;
-  }
-
-  .sidebar .nav-link i {
-    margin-right: 8px;
-    width: 16px;
-  }
+  .sidebar { transform: translateX(-100%); }
+  .sidebar.open { transform: translateX(0); }
 }
 </style>

@@ -1,129 +1,163 @@
 <template>
   <div>
-    <h1 class="page-title"><i class="fas fa-clipboard-check"></i> Mark Attendance</h1>
-    
-    <div class="card shadow-sm" style="border: none; max-width: 800px;">
-      <div class="card-header" style="background: #003366; color: white;">Daily Attendance</div>
+    <h1 class="page-title"><i class="fas fa-calendar-check"></i> Mark Attendance</h1>
+
+    <div class="card shadow-sm mb-4" style="border: none;">
       <div class="card-body">
-        <form @submit.prevent="saveAttendance">
-          <div class="row mb-3">
-            <div class="col-md-6">
-              <label class="form-label">Class *</label>
-                <select v-model="selectedClass" class="form-select" required @change="filterStudents">
-                <option value="">Select Class</option>
-                <option v-for="cls in classes" :key="cls.id" :value="cls.id">{{ cls.class_name || cls.name }}</option>
-              </select>
-            </div>
-            <div class="col-md-6">
-              <label class="form-label">Date *</label>
-              <input v-model="attendanceDate" type="date" class="form-control" required>
-            </div>
+        <div class="row g-3 align-items-end">
+          <div class="col-md-4">
+            <label class="form-label">Class *</label>
+            <select v-model="filter.class_id" class="form-select" @change="filter.section_id = ''">
+              <option value="">Select class</option>
+              <option v-for="cls in classes" :key="cls.id" :value="cls.id">
+                {{ cls.class_name }}
+              </option>
+            </select>
           </div>
-
-          <div v-if="classStudents.length > 0" class="attendance-list">
-            <h5 class="mb-3">Mark Attendance:</h5>
-            <div v-for="student in classStudents" :key="student.id" class="attendance-item mb-2">
-              <div class="form-check d-flex align-items-center">
-                <input 
-                  type="checkbox" 
-                  :id="`student-${student.id}`" 
-                  class="form-check-input me-2"
-                  @change="togglePresent(student.id)"
-                >
-                <label :for="`student-${student.id}`" class="form-check-label">
-                  {{ data.studentName(student) }}
-                  <span v-if="student.rollNo"> ({{ student.rollNo }})</span>
-                </label>
-              </div>
-            </div>
+          <div class="col-md-4">
+            <label class="form-label">Section *</label>
+            <select v-model="filter.section_id" class="form-select">
+              <option value="">Select section</option>
+              <option v-for="sec in filteredSections" :key="sec.id" :value="sec.id">
+                {{ sec.section_name }}
+              </option>
+            </select>
           </div>
-
-          <button type="submit" class="btn btn-primary mt-3" v-if="classStudents.length > 0">
-            <i class="fas fa-save me-2"></i>Save Attendance
-          </button>
-        </form>
+          <div class="col-md-4">
+            <label class="form-label">Date *</label>
+            <input v-model="filter.date" type="date" class="form-control" :max="today" />
+          </div>
+          <div class="col-12">
+            <button class="btn btn-primary" @click="loadStudents" :disabled="!filter.class_id || !filter.section_id">
+              <i class="fas fa-search me-2"></i>Load Students
+            </button>
+          </div>
+        </div>
       </div>
+    </div>
+
+    <div v-if="loadingStudents" class="alert alert-info">Loading students...</div>
+    <div v-if="error" class="alert alert-danger">{{ error }}</div>
+
+    <div v-if="filteredStudents.length > 0" class="card shadow-sm" style="border: none;">
+      <div class="card-header" style="background: #003366; color: white;">
+        Student Attendance — {{ filter.date }}
+      </div>
+      <div class="card-body p-0">
+        <table class="table table-hover mb-0">
+          <thead>
+            <tr>
+              <th>Student</th>
+              <th>Status</th>
+              <th>Remark</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="s in filteredStudents" :key="s.id">
+              <td>{{ fullName(s) }}</td>
+              <td>
+                <select v-model="attendanceMap[s.id].status" class="form-select form-select-sm" style="width: 140px;">
+                  <option value="present">Present</option>
+                  <option value="absent">Absent</option>
+                  <option value="late">Late</option>
+                </select>
+              </td>
+              <td>
+                <input v-model="attendanceMap[s.id].remark" type="text" class="form-control form-control-sm" placeholder="Optional remark" />
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card-footer d-flex gap-2">
+        <button class="btn btn-success" @click="submitAttendance" :disabled="saving">
+          <span v-if="saving" class="spinner-border spinner-border-sm me-2"></span>
+          <i v-else class="fas fa-save me-2"></i>Save Attendance
+        </button>
+      </div>
+    </div>
+
+    <div v-if="saved" class="alert alert-success mt-3">
+      <i class="fas fa-check-circle me-2"></i>Attendance saved successfully!
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useDataStore } from '../../stores/dataStore.js'
 import { apiErrorMessage } from '../../services/api.js'
 
 const data = useDataStore()
-
-const selectedClass = ref('')
-const attendanceDate = ref(new Date().toISOString().split('T')[0])
-const presentStudents = ref([])
+const loadingStudents = ref(false)
 const saving = ref(false)
 const error = ref('')
+const saved = ref(false)
+const filteredStudents = ref([])
+const attendanceMap = reactive({})
+
+const today = new Date().toISOString().split('T')[0]
+const filter = reactive({ class_id: '', section_id: '', date: today })
 
 const classes = computed(() => data.classes.value)
-const classStudents = computed(() => {
-  if (!selectedClass.value) return []
-  return data.students.value.filter(
-    (s) => String(s.class_id) === String(selectedClass.value) || String(s.class) === String(selectedClass.value),
-  )
+const sections = computed(() => data.sections.value)
+const filteredSections = computed(() => {
+  if (!filter.class_id) return sections.value
+  return sections.value.filter(s => Number(s.class_id) === Number(filter.class_id))
 })
 
-onMounted(async () => {
-  await Promise.all([data.fetchStudents(), data.fetchClasses(), data.fetchAttendance()]).catch(() => {})
-})
+const fullName = (s) =>
+  [s.firstname, s.lastname].filter(Boolean).join(' ') || s.name || s.email || ''
 
-const filterStudents = () => {
-  presentStudents.value = []
-}
-
-const togglePresent = (id) => {
-  const index = presentStudents.value.indexOf(id)
-  if (index > -1) {
-    presentStudents.value.splice(index, 1)
-  } else {
-    presentStudents.value.push(id)
+const loadStudents = async () => {
+  loadingStudents.value = true
+  error.value = ''
+  saved.value = false
+  try {
+    await data.fetchStudents()
+    filteredStudents.value = data.students.value.filter(
+      s => Number(s.class_id) === Number(filter.class_id) &&
+           Number(s.section_id) === Number(filter.section_id)
+    )
+    filteredStudents.value.forEach(s => {
+      attendanceMap[s.id] = { status: 'present', remark: '' }
+    })
+  } catch (err) {
+    error.value = apiErrorMessage(err, 'Unable to load students.')
+  } finally {
+    loadingStudents.value = false
   }
 }
 
-const saveAttendance = async () => {
-  if (!selectedClass.value) return alert('Please select a class')
-
+const submitAttendance = async () => {
   saving.value = true
   error.value = ''
-
+  saved.value = false
   try {
-    const promises = classStudents.value.map(async (student) => {
-      const existing = data.attendance.value.find(
-        (a) => String(a.student_id) === String(student.id) && String(a.date) === String(attendanceDate.value),
-      )
-
-      const payload = {
-        student_id: student.id,
-        class_id: selectedClass.value,
-        date: attendanceDate.value,
-        status: presentStudents.value.includes(student.id) ? 'present' : 'absent',
-      }
-
-      if (existing && existing.id) {
-        return data.updateAttendance(existing.id, { ...existing, ...payload })
-      }
-
-      return data.addAttendance(payload)
-    })
-
-    await Promise.all(promises)
-    await data.fetchAttendance()
-    alert('Attendance saved.')
+    const records = filteredStudents.value.map(s => ({
+      student_id: s.id,
+      class_id: filter.class_id,
+      section_id: filter.section_id,
+      date: filter.date,
+      status: attendanceMap[s.id].status,
+      remark: attendanceMap[s.id].remark
+    }))
+    await Promise.all(records.map(r => data.addAttendance(r)))
+    saved.value = true
   } catch (err) {
     error.value = apiErrorMessage(err, 'Unable to save attendance.')
   } finally {
     saving.value = false
   }
 }
+
+onMounted(() => Promise.all([data.fetchClasses(), data.fetchSections()]))
 </script>
 
 <style scoped>
-.page-title { color: #003366; font-weight: 700; margin-bottom: 2rem; display: flex; align-items: center; gap: 1rem; }
+.page-title { color: #003366; font-weight: 700; display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1.5rem; }
 .form-label { color: #003366; font-weight: 600; }
-.attendance-item { padding: 0.75rem; background: #F8F9FA; border-radius: 6px; }
+.table thead { background: #003366; color: white; }
+.table thead th { border: none; }
+.table tbody tr:hover { background-color: #f8f9fa; }
 </style>

@@ -1,45 +1,64 @@
 <template>
   <div>
-    <h1 class="page-title">
-      <i class="fas fa-user-plus"></i>
-      Add New Teacher
-    </h1>
+    <h1 class="page-title"><i class="fas fa-user-plus"></i> Add New Teacher</h1>
 
-    <div class="card shadow-sm" style="border: none; max-width: 600px;">
-      <div class="card-header" style="background: #003366; color: white;">
-        Teacher Information
-      </div>
+    <div v-if="error" class="alert alert-danger">{{ error }}</div>
+
+    <div class="card shadow-sm" style="border: none; max-width: 700px;">
+      <div class="card-header" style="background: #003366; color: white;">Teacher Information</div>
       <div class="card-body">
         <form @submit.prevent="addTeacher">
           <div class="mb-3">
-            <label class="form-label">Teacher Name *</label>
-            <input v-model="form.name" type="text" class="form-control" required>
-          </div>
-          <div class="mb-3">
-            <label class="form-label">Email *</label>
-            <input v-model="form.email" type="email" class="form-control" required>
-          </div>
-          <div class="mb-3">
-            <label class="form-label">Subject *</label>
-            <select v-model="form.subject" class="form-select" required>
-              <option value="">Select Subject</option>
-              <option value="Mathematics">Mathematics</option>
-              <option value="English">English</option>
-              <option value="Science">Science</option>
-              <option value="History">History</option>
+            <label class="form-label">Linked User *</label>
+            <select v-model="form.user_id" class="form-select">
+              <option value="">Select user (optional)</option>
+              <option v-for="user in users" :key="user.id" :value="user.id">
+                {{ user.name }} - {{ user.email }}
+              </option>
             </select>
           </div>
-          <div class="mb-3">
-            <label class="form-label">Qualification *</label>
-            <input v-model="form.qualification" type="text" class="form-control" placeholder="e.g., B.Tech, M.Ed" required>
+          <div class="row">
+            <div class="col-md-6 mb-3">
+              <label class="form-label">Firstname *</label>
+              <input v-model="form.firstname" type="text" class="form-control" required />
+            </div>
+            <div class="col-md-6 mb-3">
+              <label class="form-label">Lastname *</label>
+              <input v-model="form.lastname" type="text" class="form-control" required />
+            </div>
+          </div>
+          <div class="row">
+            <div class="col-md-6 mb-3">
+              <label class="form-label">Email *</label>
+              <input v-model="form.email" type="email" class="form-control" required />
+            </div>
+            <div class="col-md-6 mb-3">
+              <label class="form-label">Phone *</label>
+              <input v-model="form.phone" type="tel" class="form-control" required />
+            </div>
+          </div>
+          <div class="row">
+            <div class="col-md-6 mb-3">
+              <label class="form-label">Gender *</label>
+              <select v-model="form.gender" class="form-select" required>
+                <option value="">Select gender</option>
+                <option value="male">Male</option>
+                <option value="female">Female</option>
+              </select>
+            </div>
+            <div class="col-md-6 mb-3">
+              <label class="form-label">Date of Birth</label>
+              <input v-model="form.dob" type="date" class="form-control" />
+            </div>
           </div>
           <div class="mb-3">
-            <label class="form-label">Experience (years) *</label>
-            <input v-model.number="form.experience" type="number" class="form-control" required>
+            <label class="form-label">Address</label>
+            <input v-model="form.address" type="text" class="form-control" />
           </div>
           <div class="d-flex gap-2">
-            <button type="submit" class="btn btn-primary">
-              <i class="fas fa-save me-2"></i>Add Teacher
+            <button type="submit" class="btn btn-primary" :disabled="saving">
+              <span v-if="saving" class="spinner-border spinner-border-sm me-2"></span>
+              <i v-else class="fas fa-save me-2"></i>Add Teacher
             </button>
             <router-link to="/teachers" class="btn btn-secondary">Cancel</router-link>
           </div>
@@ -50,43 +69,40 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useDataStore } from '../../stores/dataStore.js'
 import { apiErrorMessage } from '../../services/api.js'
 
 const router = useRouter()
 const data = useDataStore()
+const saving = ref(false)
+const error = ref('')
 
-const form = ref({
-  name: '',
-  email: '',
-  subject: '',
-  qualification: '',
-  experience: 0,
-  status: 'active',
-  avatar: ''
+const form = reactive({
+  user_id: '', firstname: '', lastname: '', email: '',
+  phone: '', gender: '', dob: '', address: ''
 })
 
+const users = computed(() => data.users.value)
+
+onMounted(() => data.fetchUsers())
+
 const addTeacher = async () => {
+  saving.value = true
+  error.value = ''
   try {
-    await data.addTeacher(form.value)
+    await data.addTeacher({ ...form })
     router.push('/teachers')
   } catch (err) {
-    alert(apiErrorMessage(err, 'Unable to add teacher.'))
+    error.value = apiErrorMessage(err, 'Unable to add teacher.')
+  } finally {
+    saving.value = false
   }
 }
 </script>
 
 <style scoped>
-.page-title {
-  color: #003366;
-  font-weight: 700;
-  margin-bottom: 2rem;
-}
-
-.form-label {
-  color: #003366;
-  font-weight: 600;
-}
+.page-title { color: #003366; font-weight: 700; display: flex; align-items: center; gap: 0.75rem; margin-bottom: 2rem; }
+.form-label { color: #003366; font-weight: 600; }
 </style>

@@ -1,39 +1,56 @@
 <template>
-  <div v-if="teacher">
-    <h1 class="page-title">
-      <i class="fas fa-user-edit"></i>
-      Edit Teacher
-    </h1>
+  <div>
+    <h1 class="page-title"><i class="fas fa-user-edit"></i> Edit Teacher</h1>
 
-    <div class="card shadow-sm" style="border: none; max-width: 600px;">
-      <div class="card-header" style="background: #003366; color: white;">
-        Teacher Information
-      </div>
+    <div v-if="loading" class="alert alert-info">Loading teacher...</div>
+    <div v-if="error" class="alert alert-danger">{{ error }}</div>
+
+    <div v-if="teacher" class="card shadow-sm" style="border: none; max-width: 700px;">
+      <div class="card-header" style="background: #003366; color: white;">Teacher Information</div>
       <div class="card-body">
         <form @submit.prevent="updateTeacher">
-          <div class="mb-3">
-            <label class="form-label">Teacher Name *</label>
-            <input v-model="form.name" type="text" class="form-control" required>
+          <div class="row">
+            <div class="col-md-6 mb-3">
+              <label class="form-label">Firstname *</label>
+              <input v-model="form.firstname" type="text" class="form-control" required />
+            </div>
+            <div class="col-md-6 mb-3">
+              <label class="form-label">Lastname *</label>
+              <input v-model="form.lastname" type="text" class="form-control" required />
+            </div>
+          </div>
+          <div class="row">
+            <div class="col-md-6 mb-3">
+              <label class="form-label">Email *</label>
+              <input v-model="form.email" type="email" class="form-control" required />
+            </div>
+            <div class="col-md-6 mb-3">
+              <label class="form-label">Phone *</label>
+              <input v-model="form.phone" type="tel" class="form-control" required />
+            </div>
+          </div>
+          <div class="row">
+            <div class="col-md-6 mb-3">
+              <label class="form-label">Gender *</label>
+              <select v-model="form.gender" class="form-select" required>
+                <option value="">Select gender</option>
+                <option value="male">Male</option>
+                <option value="female">Female</option>
+              </select>
+            </div>
+            <div class="col-md-6 mb-3">
+              <label class="form-label">Date of Birth</label>
+              <input v-model="form.dob" type="date" class="form-control" />
+            </div>
           </div>
           <div class="mb-3">
-            <label class="form-label">Email *</label>
-            <input v-model="form.email" type="email" class="form-control" required>
-          </div>
-          <div class="mb-3">
-            <label class="form-label">Subject *</label>
-            <input v-model="form.subject" type="text" class="form-control" required>
-          </div>
-          <div class="mb-3">
-            <label class="form-label">Qualification *</label>
-            <input v-model="form.qualification" type="text" class="form-control" required>
-          </div>
-          <div class="mb-3">
-            <label class="form-label">Experience (years) *</label>
-            <input v-model.number="form.experience" type="number" class="form-control" required>
+            <label class="form-label">Address</label>
+            <input v-model="form.address" type="text" class="form-control" />
           </div>
           <div class="d-flex gap-2">
-            <button type="submit" class="btn btn-primary">
-              <i class="fas fa-save me-2"></i>Update Teacher
+            <button type="submit" class="btn btn-primary" :disabled="saving">
+              <span v-if="saving" class="spinner-border spinner-border-sm me-2"></span>
+              <i v-else class="fas fa-save me-2"></i>Update Teacher
             </button>
             <router-link to="/teachers" class="btn btn-secondary">Cancel</router-link>
           </div>
@@ -44,62 +61,56 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
+import { onMounted, reactive, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useDataStore } from '../../stores/dataStore.js'
 import { apiErrorMessage } from '../../services/api.js'
 
-const router = useRouter()
 const route = useRoute()
+const router = useRouter()
 const data = useDataStore()
-
-const form = ref({
-  name: '',
-  email: '',
-  subject: '',
-  qualification: '',
-  experience: 0
-})
-
+const loading = ref(false)
+const saving = ref(false)
+const error = ref('')
 const teacher = ref(null)
 
-onMounted(async () => {
-  const id = parseInt(route.params.id)
-
-  if (!data.teachers.value.length) {
-    try {
-      await data.fetchTeachers()
-    } catch (err) {
-      console.error('Unable to load teachers', err)
-    }
-  }
-
-  teacher.value = data.teachers.value.find(t => t.id === id)
-  if (teacher.value) {
-    form.value = { ...teacher.value }
-  }
+const form = reactive({
+  firstname: '', lastname: '', email: '', phone: '', gender: '', dob: '', address: ''
 })
 
-const updateTeacher = async () => {
-  const id = parseInt(route.params.id)
+const loadTeacher = async () => {
+  loading.value = true
+  error.value = ''
   try {
-    await data.updateTeacher(id, form.value)
-    router.push('/teachers')
+    await data.fetchTeachers()
+    const id = parseInt(route.params.id)
+    teacher.value = data.teachers.value.find(t => t.id === id)
+    if (!teacher.value) { error.value = 'Teacher not found.'; return }
+    Object.keys(form).forEach(k => { form[k] = teacher.value[k] ?? '' })
   } catch (err) {
-    alert(apiErrorMessage(err, 'Unable to update teacher.'))
+    error.value = apiErrorMessage(err, 'Unable to load teacher.')
+  } finally {
+    loading.value = false
   }
 }
+
+const updateTeacher = async () => {
+  saving.value = true
+  error.value = ''
+  try {
+    await data.updateTeacher(route.params.id, { ...form })
+    router.push('/teachers')
+  } catch (err) {
+    error.value = apiErrorMessage(err, 'Unable to update teacher.')
+  } finally {
+    saving.value = false
+  }
+}
+
+onMounted(loadTeacher)
 </script>
 
 <style scoped>
-.page-title {
-  color: #003366;
-  font-weight: 700;
-  margin-bottom: 2rem;
-}
-
-.form-label {
-  color: #003366;
-  font-weight: 600;
-}
+.page-title { color: #003366; font-weight: 700; display: flex; align-items: center; gap: 0.75rem; margin-bottom: 2rem; }
+.form-label { color: #003366; font-weight: 600; }
 </style>

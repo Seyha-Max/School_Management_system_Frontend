@@ -1,29 +1,21 @@
 <template>
-  <div v-if="subject">
-    <h1 class="page-title">Edit Subject</h1>
-    <div class="card shadow-sm" style="border: none; max-width: 600px;">
+  <div>
+    <h1 class="page-title"><i class="fas fa-edit"></i> Edit Subject</h1>
+    <div v-if="loading" class="alert alert-info">Loading subject...</div>
+    <div v-if="error" class="alert alert-danger">{{ error }}</div>
+    <div v-if="subjectItem" class="card shadow-sm" style="border: none; max-width: 600px;">
       <div class="card-header" style="background: #003366; color: white;">Subject Information</div>
       <div class="card-body">
         <form @submit.prevent="updateSubject">
           <div class="mb-3">
             <label class="form-label">Subject Name *</label>
-            <input v-model="form.name" type="text" class="form-control" required>
-          </div>
-          <div class="mb-3">
-            <label class="form-label">Code *</label>
-            <input v-model="form.code" type="text" class="form-control" required>
-          </div>
-          <div class="mb-3">
-            <label class="form-label">Teacher</label>
-            <select v-model="form.teacher_id" class="form-select">
-              <option value="">Select Teacher</option>
-              <option v-for="teacher in teachers" :key="teacher.id" :value="teacher.id">
-                {{ teacher.name || teacher.firstname || teacher.email }}
-              </option>
-            </select>
+            <input v-model="form.subject_name" type="text" class="form-control" required />
           </div>
           <div class="d-flex gap-2">
-            <button type="submit" class="btn btn-primary">Update Subject</button>
+            <button type="submit" class="btn btn-primary" :disabled="saving">
+              <span v-if="saving" class="spinner-border spinner-border-sm me-2"></span>
+              <i v-else class="fas fa-save me-2"></i>Update Subject
+            </button>
             <router-link to="/subjects" class="btn btn-secondary">Cancel</router-link>
           </div>
         </form>
@@ -33,41 +25,49 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
+import { onMounted, reactive, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useDataStore } from '../../stores/dataStore.js'
+import { apiErrorMessage } from '../../services/api.js'
 
-const router = useRouter()
 const route = useRoute()
+const router = useRouter()
 const data = useDataStore()
+const loading = ref(false)
+const saving = ref(false)
+const error = ref('')
+const subjectItem = ref(null)
+const form = reactive({ subject_name: '' })
 
-const form = ref({ name: '', code: '', teacher_id: '' })
-const teachers = computed(() => data.teachers.value)
-const subject = ref(null)
-
-onMounted(async () => {
-  const id = parseInt(route.params.id)
-
-  if (!data.teachers.value.length) {
-    try {
-      await data.fetchTeachers()
-    } catch (err) {
-      // ignore
-    }
-  }
-
-  subject.value = data.subjects.value.find((s) => s.id === id)
-  if (subject.value) form.value = { ...subject.value }
-})
-
-const updateSubject = async () => {
+const load = async () => {
+  loading.value = true
   try {
-    await data.updateSubject(parseInt(route.params.id), form.value)
-    router.push('/subjects')
+    await data.fetchSubjects()
+    const id = parseInt(route.params.id)
+    subjectItem.value = data.subjects.value.find(s => s.id === id)
+    if (!subjectItem.value) { error.value = 'Subject not found.'; return }
+    form.subject_name = subjectItem.value.subject_name || ''
   } catch (err) {
-    alert('Unable to update subject.')
+    error.value = apiErrorMessage(err, 'Unable to load subject.')
+  } finally {
+    loading.value = false
   }
 }
+
+const updateSubject = async () => {
+  saving.value = true
+  error.value = ''
+  try {
+    await data.updateSubject(route.params.id, { ...form })
+    router.push('/subjects')
+  } catch (err) {
+    error.value = apiErrorMessage(err, 'Unable to update subject.')
+  } finally {
+    saving.value = false
+  }
+}
+
+onMounted(load)
 </script>
 
 <style scoped>

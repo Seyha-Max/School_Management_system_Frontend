@@ -1,114 +1,79 @@
-import axios from "axios";
+import axios from 'axios'
 
-export const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000/api";
+const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api'
 
 export const api = axios.create({
-  baseURL: API_BASE_URL,
-  headers: {
-    Accept: "application/json",
-  },
-});
+  baseURL: BASE_URL,
+  headers: { 'Content-Type': 'application/json', Accept: 'application/json' }
+})
 
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem("token");
+  const token = localStorage.getItem('auth_token')
+  if (token) config.headers.Authorization = `Bearer ${token}`
+  return config
+})
 
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
+api.interceptors.response.use(
+  (res) => res,
+  (err) => {
+    if (err.response?.status === 401) {
+      localStorage.removeItem('auth_token')
+      localStorage.removeItem('auth_user')
+      window.location.href = import.meta.env.BASE_URL + 'login'
+    }
+    return Promise.reject(err)
   }
-
-  return config;
-});
+)
 
 export const endpoints = {
-  roles: "roles",
-  users: "user",
-  classes: "class",
-  sections: "section",
-  teachers: "teacher",
-  students: "student",
-  subjects: "subject",
-  teacherClasses: "tclass",
-  teacherSubjects: "tsubject",
-  teacherAttendance: "tattendance",
-  teacherSalaries: "tsalary",
-  studentAttendance: "sattendance",
-};
-
-// Additional endpoints used across the app - adjust to match your Laravel routes
-export const extraEndpoints = {
-  exams: "exam",
-  results: "result",
-  notices: "notice",
-  homework: "homework",
-  fees: "fee",
-  books: "book",
-  vehicles: "vehicle",
-  payments: "payment",
-};
-
-// merge into endpoints for convenience
-Object.assign(endpoints, extraEndpoints);
-
-export const unwrap = (responseOrPayload) => {
-  const payload = responseOrPayload?.data ?? responseOrPayload;
-  return payload?.data ?? payload;
-};
-
-export const toArray = (value) => {
-  const unwrapped = unwrap(value);
-
-  if (Array.isArray(unwrapped)) return unwrapped;
-  if (!unwrapped) return [];
-
-  return [unwrapped];
-};
-
-export const apiErrorMessage = (error, fallback = "Request failed.") => {
-  const payload = error?.response?.data;
-
-  if (typeof payload?.message === "string") return payload.message;
-
-  const errors = payload?.errors || payload?.data || payload;
-  if (errors && typeof errors === "object") {
-    const first = Object.values(errors).flat()[0];
-    if (first) return String(first);
-  }
-
-  return error?.message || fallback;
-};
+  login: '/login',
+  register: '/register',
+  roles: '/roles',
+  users: '/user',
+  students: '/student',
+  teachers: '/teacher',
+  classes: '/class',
+  sections: '/section',
+  subjects: '/subject',
+  teacherClasses: '/tclass',
+  teacherSubjects: '/tsubject',
+  teacherAttendance: '/tattendance',
+  teacherSalaries: '/tsalary',
+  studentAttendance: '/sattendance',
+}
 
 export const listResource = async (endpoint) => {
-  const response = await api.get(`/${endpoint}`);
-  return toArray(response);
-};
-
-export const getResource = async (endpoint, id) => {
-  const response = await api.get(`/${endpoint}/${id}`);
-  return unwrap(response);
-};
+  const res = await api.get(endpoint)
+  const data = res.data
+  if (Array.isArray(data)) return data
+  if (data?.data && Array.isArray(data.data)) return data.data
+  if (typeof data === 'object' && data !== null) {
+    const keys = Object.keys(data)
+    if (keys.length > 0 && Array.isArray(data[keys[0]])) return data[keys[0]]
+  }
+  return []
+}
 
 export const createResource = async (endpoint, payload) => {
-  const response = await api.post(`/${endpoint}`, payload);
-  return unwrap(response);
-};
+  const res = await api.post(endpoint, payload)
+  return res.data?.data ?? res.data
+}
 
 export const updateResource = async (endpoint, id, payload) => {
-  const response = await api.put(`/${endpoint}/${id}`, payload);
-  return unwrap(response);
-};
+  const res = await api.put(`${endpoint}/${id}`, payload)
+  return res.data?.data ?? res.data
+}
 
 export const deleteResource = async (endpoint, id) => {
-  const response = await api.delete(`/${endpoint}/${id}`);
-  return unwrap(response);
-};
+  await api.delete(`${endpoint}/${id}`)
+}
 
-export const assetUrl = (path) => {
-  if (!path) return "";
-  if (/^https?:\/\//i.test(path)) return path;
-
-  const apiRoot = API_BASE_URL.replace(/\/api\/?$/, "");
-  const normalized = String(path).replace(/^\/+/, "");
-
-  return `${apiRoot}/${normalized}`;
-};
+export const apiErrorMessage = (error, fallback = 'An error occurred.') => {
+  if (!error) return fallback
+  const data = error.response?.data
+  if (typeof data === 'string') return data
+  if (data?.message) return data.message
+  if (data?.error) return data.error
+  if (error.message) return error.message
+  return fallback
+}
