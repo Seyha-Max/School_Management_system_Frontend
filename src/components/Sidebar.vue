@@ -34,15 +34,40 @@
         </router-link>
       </template>
 
-      <template v-if="hasSidebar('attendance') || hasSidebar('attendance-report')">
-        <div class="nav-section">Attendance</div>
-        <router-link v-if="hasSidebar('attendance')" to="/attendance" class="nav-item" active-class="active">
-          <i class="fas fa-calendar-check"></i><span>Mark Attendance</span>
-        </router-link>
-        <router-link v-if="hasSidebar('attendance-report')" to="/attendance/report" class="nav-item" active-class="active">
-          <i class="fas fa-chart-bar"></i><span>Attendance Report</span>
-        </router-link>
-      </template>
+      <div class="nav-section">Attendance</div>
+
+  <!-- Student Attendance -->
+  <router-link
+    v-if="hasSidebar('attendance')"
+    to="/attendance"
+    class="nav-item"
+    active-class="active"
+  >
+    <i class="fas fa-calendar-check"></i>
+    <span>Student Attendance</span>
+  </router-link>
+
+  <!-- Teacher Attendance -->
+  <router-link
+    v-if="hasSidebar('teacher-attendance')"
+    to="/teacher-attendance"
+    class="nav-item"
+    active-class="active"
+  >
+    <i class="fas fa-user-check"></i>
+    <span>Teacher Attendance</span>
+  </router-link>
+
+  <!-- Attendance Report -->
+  <router-link
+    v-if="hasSidebar('attendance-report')"
+    to="/attendance/report"
+    class="nav-item"
+    active-class="active"
+  >
+    <i class="fas fa-chart-bar"></i>
+    <span>Attendance Report</span>
+  </router-link>
 
       <div class="nav-section">Account</div>
       <router-link v-if="hasSidebar('users')" to="/users" class="nav-item" active-class="active">
