@@ -93,7 +93,7 @@
                   <tr v-if="data.teachers.value.length === 0"><td colspan="3" class="text-center text-muted py-3">No teachers yet</td></tr>
                   <tr v-for="t in data.teachers.value.slice(0,5)" :key="t.id">
                     <td><span class="avatar-xs green">{{ tInitials(t) }}</span>{{ data.teacherName(t) || t.name }}</td>
-                    <td>{{ t.email || '—' }}</td>
+                    <td class="small">{{ t.user?.email ?? t.email ?? '—' }}</td>
                     <td>
                       <span v-for="cls in tClasses(t.id)" :key="cls" class="badge bg-primary me-1">{{ cls }}</span>
                       <span v-if="!tClasses(t.id).length" class="text-muted">—</span>

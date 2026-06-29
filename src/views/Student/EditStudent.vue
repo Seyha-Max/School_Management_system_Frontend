@@ -53,7 +53,7 @@
           <div class="row">
             <div class="col-md-6 mb-3">
               <label class="form-label">Class *</label>
-              <select v-model="form.class_id" class="form-select" required>
+              <select v-model="form.class_id" class="form-select">
                 <option value="">Select class</option>
                 <option v-for="cls in classes" :key="cls.id" :value="cls.id">
                   {{ cls.class_name }}
@@ -62,7 +62,7 @@
             </div>
             <div class="col-md-6 mb-3">
               <label class="form-label">Section *</label>
-              <select v-model="form.section_id" class="form-select" required>
+              <select v-model="form.section_id" class="form-select">
                 <option value="">Select section</option>
                 <option v-for="sec in filteredSections" :key="sec.id" :value="sec.id">
                   {{ sec.section_name }}

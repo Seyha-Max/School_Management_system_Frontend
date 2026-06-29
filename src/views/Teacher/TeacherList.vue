@@ -56,7 +56,7 @@
                 <div class="fw-semibold">{{ data.teacherName(t) || t.name }}</div>
               </div>
             </td>
-            <td class="small">{{ t.email || '—' }}</td>
+            <td class="small">{{ t.user?.email ?? t.email ?? '—' }}</td>
             <td class="small">{{ t.phone || '—' }}</td>
             <td>
               <span v-if="t.gender" :class="['badge', t.gender==='male' ? 'bg-info text-dark' : 'bg-pink']">

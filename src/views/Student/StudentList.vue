@@ -50,7 +50,6 @@
             <th>Phone</th>
             <th>Address</th>
             <th>Class</th>
-            <th>Section</th>
             <th>Parent</th>
             <th>Parent Phone</th>
             <th>Attendance</th>
@@ -82,7 +81,6 @@
             <td class="small">{{ s.phone || '—' }}</td>
             <td class="small text-truncate" style="max-width:120px" :title="s.address">{{ s.address || '—' }}</td>
             <td><span class="badge bg-primary">{{ data.className(s.class_id) || '—' }}</span></td>
-            <td><span class="badge bg-secondary">{{ data.sectionName(s.section_id) || '—' }}</span></td>
             <td class="small">{{ s.parent_name || '—' }}</td>
             <td class="small">{{ s.parent_phone || '—' }}</td>
             <td>
